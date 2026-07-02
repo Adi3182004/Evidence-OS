@@ -1,0 +1,95 @@
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  LayoutDashboard, FolderKanban, FileSearch, Waypoints, Clock, Search,
+  FileText, CheckSquare, Bell, Settings, Shield, Activity, Boxes, HardDrive,
+} from "lucide-react";
+import {
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
+  SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
+  useSidebar,
+} from "@/components/ui/sidebar";
+import { Avatar } from "@/components/shared/avatar";
+import { currentUser } from "@/lib/mock-data";
+
+const workspace = [
+  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
+  { title: "Cases", url: "/cases", icon: FolderKanban },
+  { title: "Evidence Library", url: "/evidence", icon: FileSearch },
+  { title: "Timeline", url: "/timeline", icon: Clock },
+  { title: "Knowledge Graph", url: "/graph", icon: Waypoints },
+  { title: "Search", url: "/search", icon: Search },
+];
+const work = [
+  { title: "Tasks", url: "/tasks", icon: CheckSquare },
+  { title: "Reports", url: "/reports", icon: FileText },
+  { title: "Notifications", url: "/notifications", icon: Bell },
+];
+const system = [
+  { title: "Processing Queue", url: "/queue", icon: Boxes },
+  { title: "Audit Log", url: "/audit", icon: Activity },
+  { title: "Storage", url: "/storage", icon: HardDrive },
+  { title: "Settings", url: "/settings", icon: Settings },
+];
+
+export function AppSidebar() {
+  const { state } = useSidebar();
+  const collapsed = state === "collapsed";
+  const currentPath = useRouterState({ select: (r) => r.location.pathname });
+  const isActive = (u: string) => currentPath === u || currentPath.startsWith(u + "/");
+
+  return (
+    <Sidebar collapsible="icon" className="border-r border-sidebar-border">
+      <SidebarHeader className="border-b border-sidebar-border">
+        <div className="flex items-center gap-2.5 px-2 py-1.5">
+          <div className="relative flex h-8 w-8 items-center justify-center rounded-md" style={{ background: "var(--gradient-primary)", boxShadow: "var(--glow-primary)" }}>
+            <Shield className="h-4 w-4 text-background" strokeWidth={2.5} />
+          </div>
+          {!collapsed && (
+            <div className="min-w-0">
+              <div className="text-sm font-semibold tracking-tight leading-tight">EVIDENCE OS</div>
+              <div className="mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Intelligence Platform</div>
+            </div>
+          )}
+        </div>
+      </SidebarHeader>
+
+      <SidebarContent className="scrollbar-thin">
+        {[
+          { label: "Workspace", items: workspace },
+          { label: "Work", items: work },
+          { label: "System", items: system },
+        ].map((group) => (
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel className="mono text-[10px] uppercase tracking-[0.18em]">{group.label}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((item) => (
+                  <SidebarMenuItem key={item.url}>
+                    <SidebarMenuButton asChild isActive={isActive(item.url)} tooltip={item.title}>
+                      <Link to={item.url} className="flex items-center gap-2">
+                        <item.icon className="h-4 w-4" />
+                        {!collapsed && <span>{item.title}</span>}
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+
+      <SidebarFooter className="border-t border-sidebar-border">
+        <div className="flex items-center gap-2.5 px-2 py-1.5">
+          <Avatar initials={currentUser.initials} color={currentUser.avatarColor} size={32} />
+          {!collapsed && (
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium">{currentUser.name}</div>
+              <div className="mono truncate text-[10px] uppercase tracking-wider text-muted-foreground">{currentUser.role}</div>
+            </div>
+          )}
+        </div>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
