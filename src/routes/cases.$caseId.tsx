@@ -182,7 +182,7 @@ function Overview({ c, evidence, timeline, activity }: any) {
           {activity.slice(0, 5).map((a: any) => (
             <div key={a.id} className="text-sm">
               <div><span className="font-medium">{a.actor}</span> <span className="text-muted-foreground">{a.verb}</span> <span className="font-medium">{a.target}</span></div>
-              <div className="mono text-[10.5px] text-muted-foreground">{relTime(a.ts)}</div>
+              <div className="mono text-[10.5px] text-muted-foreground"><RelTime iso={a.ts}/></div>
             </div>
           ))}
         </div>
@@ -222,7 +222,7 @@ function TasksPanel({ tasks }: any) {
           <div className="mt-3 space-y-2">
             {tasks.filter((t: any) => t.status === s).map((t: any) => (
               <div key={t.id} className="rounded-md border border-border bg-surface-1/70 p-3">
-                <div className="flex items-center justify-between"><PriorityBadge value={t.priority} /><span className="mono text-[10.5px] text-muted-foreground">{relTime(t.due)}</span></div>
+                <div className="flex items-center justify-between"><PriorityBadge value={t.priority} /><span className="mono text-[10.5px] text-muted-foreground"><RelTime iso={t.due}/></span></div>
                 <div className="mt-2 text-sm font-medium">{t.title}</div>
                 <div className="mono mt-1 text-[10.5px] text-muted-foreground">{t.assignee}</div>
               </div>
@@ -326,7 +326,7 @@ function ReportsPanel({ reports }: any) {
             <FileBarChart2 className="h-3.5 w-3.5" /> {r.template}
           </div>
           <div className="mt-2 font-medium">{r.title}</div>
-          <div className="mono mt-2 text-[10.5px] text-muted-foreground">{r.pages} pages · {r.author} · {relTime(r.createdAt)}</div>
+          <div className="mono mt-2 text-[10.5px] text-muted-foreground">{r.pages} pages · {r.author} · <RelTime iso={r.createdAt}/></div>
           <div className="mt-3 flex gap-2"><Button size="sm" variant="outline">Preview</Button><Button size="sm">Export PDF</Button></div>
         </GlassCard>
       )) : <Empty label="No reports generated for this case yet." />}
@@ -344,7 +344,7 @@ function ActivityPanel({ events }: any) {
             <div className="mt-1 h-1.5 w-1.5 rounded-full bg-primary" />
             <div>
               <div className="text-sm"><span className="font-medium">{a.actor}</span> <span className="text-muted-foreground">{a.verb}</span> <span className="font-medium">{a.target}</span></div>
-              <div className="mono text-[10.5px] text-muted-foreground">{relTime(a.ts)}</div>
+              <div className="mono text-[10.5px] text-muted-foreground"><RelTime iso={a.ts}/></div>
             </div>
           </div>
         ))}

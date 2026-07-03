@@ -34,7 +34,7 @@ export const Route = createFileRoute("/notifications")({
                     {!n.read && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
                   </div>
                   <p className="mt-0.5 text-sm text-muted-foreground">{n.body}</p>
-                  <div className="mono mt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">{relTime(n.ts)} · {n.kind}</div>
+                  <div className="mono mt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground"><RelTime iso={n.ts}/> · {n.kind}</div>
                 </div>
               </div>
             );

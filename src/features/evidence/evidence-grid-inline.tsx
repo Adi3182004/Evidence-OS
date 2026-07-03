@@ -46,7 +46,7 @@ export function EvidenceGridInline({ files, compact = false }: { files: Evidence
               )}
               <div className="mono mt-2 flex items-center justify-between text-[10.5px] text-muted-foreground">
                 <span>{bytes(f.size)} · v{f.version}</span>
-                <span>{relTime(f.uploadedAt)}</span>
+                <span><RelTime iso={f.uploadedAt}/></span>
               </div>
             </div>
           </div>

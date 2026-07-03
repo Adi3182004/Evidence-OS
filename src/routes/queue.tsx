@@ -36,7 +36,7 @@ export const Route = createFileRoute("/queue")({
                     </div>
                   </td>
                   <td className="mono px-4 py-2.5 text-right text-xs">{bytes(f.size)}</td>
-                  <td className="mono px-4 py-2.5 text-right text-xs text-muted-foreground">{relTime(f.uploadedAt)}</td>
+                  <td className="mono px-4 py-2.5 text-right text-xs text-muted-foreground"><RelTime iso={f.uploadedAt}/></td>
                 </tr>
               ))}
             </tbody>

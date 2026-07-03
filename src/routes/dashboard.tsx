@@ -180,7 +180,7 @@ function DashboardPage() {
                 <Activity className="mt-0.5 h-3.5 w-3.5 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate"><span className="font-medium">{a.actor}</span> <span className="text-muted-foreground">{a.verb}</span> <span className="font-medium">{a.target}</span></div>
-                  <div className="mono text-[11px] text-muted-foreground">{relTime(a.ts)}</div>
+                  <div className="mono text-[11px] text-muted-foreground"><RelTime iso={a.ts}/></div>
                 </div>
               </div>
             ))}

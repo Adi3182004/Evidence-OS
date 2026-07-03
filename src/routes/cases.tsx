@@ -87,7 +87,7 @@ function CasesPage() {
                     <td className="mono px-4 py-3 text-right">
                       <RiskChip value={c.risk} />
                     </td>
-                    <td className="mono px-4 py-3 text-right text-xs text-muted-foreground">{relTime(c.updatedAt)}</td>
+                    <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={c.updatedAt}/></td>
                   </tr>
                 ))}
               </tbody>
@@ -140,7 +140,7 @@ function CaseCard({ c }: { c: Case }) {
         <div className="flex -space-x-2">
           {c.team.slice(0, 3).map((u) => <Avatar key={u.id} initials={u.initials} color={u.avatarColor} size={22} className="ring-2 ring-surface-2" />)}
         </div>
-        <span className="mono text-[10.5px] text-muted-foreground">{relTime(c.updatedAt)}</span>
+        <span className="mono text-[10.5px] text-muted-foreground"><RelTime iso={c.updatedAt}/></span>
       </div>
     </Link>
   );

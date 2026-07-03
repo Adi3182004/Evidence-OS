@@ -74,7 +74,7 @@ function ReportsPage() {
                     }`}>{r.status}</span>
                   </td>
                   <td className="mono px-4 py-3 text-right">{r.pages || "—"}</td>
-                  <td className="mono px-4 py-3 text-right text-xs text-muted-foreground">{relTime(r.createdAt)}</td>
+                  <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={r.createdAt}/></td>
                   <td className="px-4 py-3 text-right"><Button size="sm" variant="ghost">Open</Button></td>
                 </tr>
               ))}

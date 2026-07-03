@@ -14,7 +14,7 @@ export const Route = createFileRoute("/audit")({
         <GlassCard className="divide-y divide-border">
           {activity.concat(activity, activity).map((a, i) => (
             <div key={i} className="flex items-start gap-4 p-3">
-              <span className="mono w-40 shrink-0 text-[10.5px] uppercase tracking-wider text-muted-foreground">{relTime(a.ts)}</span>
+              <span className="mono w-40 shrink-0 text-[10.5px] uppercase tracking-wider text-muted-foreground"><RelTime iso={a.ts}/></span>
               <span className="mono text-[11px] text-primary">{a.actor}</span>
               <span className="text-sm text-muted-foreground">{a.verb}</span>
               <span className="text-sm">{a.target}</span>
