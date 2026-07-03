@@ -5,7 +5,6 @@ import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { Button } from "@/components/ui/button";
 import { reports } from "@/lib/mock-data";
-import { relTime } from "@/lib/format";
 
 export const Route = createFileRoute("/reports")({
   head: () => ({ meta: [{ title: "Reports · EVIDENCE OS" }] }),

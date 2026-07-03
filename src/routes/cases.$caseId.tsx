@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { CaseStatusBadge, PriorityBadge } from "@/components/shared/badges";
 import { Avatar } from "@/components/shared/avatar";
 import { cases, evidenceFiles, timelineEvents, people, vehicles, organizations, tasks, reports, activity } from "@/lib/mock-data";
-import { relTime, bytes, shortDate } from "@/lib/format";
+import { bytes, shortDate } from "@/lib/format";
 import { EvidenceGridInline } from "@/features/evidence/evidence-grid-inline";
 import { TimelineTrack } from "@/features/timeline/timeline-track";
 import { GraphCanvas } from "@/features/graph/graph-canvas";

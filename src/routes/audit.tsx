@@ -3,7 +3,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { activity } from "@/lib/mock-data";
-import { relTime } from "@/lib/format";
 
 export const Route = createFileRoute("/audit")({
   head: () => ({ meta: [{ title: "Audit Log · EVIDENCE OS" }] }),

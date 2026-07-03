@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { ProcessingBadge } from "@/components/shared/badges";
 import { evidenceFiles } from "@/lib/mock-data";
-import { bytes, relTime } from "@/lib/format";
+import { bytes } from "@/lib/format";
 
 export const Route = createFileRoute("/queue")({
   head: () => ({ meta: [{ title: "Processing Queue · EVIDENCE OS" }] }),

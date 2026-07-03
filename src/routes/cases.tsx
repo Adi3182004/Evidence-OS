@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { CaseStatusBadge, PriorityBadge } from "@/components/shared/badges";
 import { Avatar } from "@/components/shared/avatar";
 import { cases } from "@/lib/mock-data";
-import { relTime } from "@/lib/format";
+
 import type { Case, Priority, CaseStatus } from "@/lib/types";
 
 export const Route = createFileRoute("/cases")({

@@ -4,7 +4,6 @@ import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { tasks } from "@/lib/mock-data";
 import { PriorityBadge } from "@/components/shared/badges";
-import { relTime } from "@/lib/format";
 
 export const Route = createFileRoute("/tasks")({
   head: () => ({ meta: [{ title: "Tasks · EVIDENCE OS" }] }),

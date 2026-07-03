@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import type { EvidenceFile, FileKind } from "@/lib/types";
 import { EvidenceStatusBadge, ProcessingBadge } from "@/components/shared/badges";
-import { bytes, relTime } from "@/lib/format";
+import { bytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const iconFor: Record<FileKind, any> = {

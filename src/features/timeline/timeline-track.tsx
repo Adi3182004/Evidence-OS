@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { TimelineEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { relTime, shortDate } from "@/lib/format";
+import { shortDate } from "@/lib/format";
 import { Calendar, ChevronsLeftRight, Filter } from "lucide-react";
 
 const kindColors: Record<TimelineEvent["kind"], string> = {

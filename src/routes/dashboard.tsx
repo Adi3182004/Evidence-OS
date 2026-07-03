@@ -15,7 +15,7 @@ import { Avatar } from "@/components/shared/avatar";
 import {
   cases, evidenceFiles, notifications, activity, storageStats, processingActivity, riskHeatmap, users,
 } from "@/lib/mock-data";
-import { relTime, bytes } from "@/lib/format";
+import { bytes } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard · EVIDENCE OS" }, { name: "description", content: "Command center for active investigations, processing queue, and evidence intelligence." }] }),
