@@ -93,7 +93,7 @@ function CasesPage() {
                     <td className="px-4 py-3"><CaseStatusBadge value={c.status} /></td>
                     <td className="mono px-4 py-3 text-right"><RiskChip value={c.risk} /></td>
                     <td className="mono px-4 py-3 text-right">{c.progress}%</td>
-                    <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={c.updated_at}/></td>
+                    <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={c.updated_at ?? new Date().toISOString()}/></td>
                   </tr>
                 ))}
               </tbody>
@@ -199,7 +199,7 @@ function CaseCard({ c }: { c: CaseRow }) {
       </div>
       <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
         <div className="mono text-[10.5px] text-muted-foreground">Risk <RiskChip value={c.risk} /> · Progress {c.progress}%</div>
-        <span className="mono text-[10.5px] text-muted-foreground"><RelTime iso={c.updated_at}/></span>
+        <span className="mono text-[10.5px] text-muted-foreground"><RelTime iso={c.updated_at ?? new Date().toISOString()}/></span>
       </div>
     </Link>
   );
