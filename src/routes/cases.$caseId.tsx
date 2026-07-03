@@ -1,5 +1,6 @@
 import { RelTime } from "@/components/shared/rel-time";
-import { createFileRoute, notFound, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { RealCaseWorkspace } from "@/features/cases/real-case-workspace";
 import { useState } from "react";
 import {
   FileText, Clock, Waypoints, Image as ImageIcon, StickyNote, CheckSquare, Users,
@@ -36,20 +37,21 @@ const TABS = [
 type TabId = typeof TABS[number]["id"];
 
 export const Route = createFileRoute("/cases/$caseId")({
-  loader: ({ params }) => {
-    const c = cases.find((x) => x.id === params.caseId);
-    if (!c) throw notFound();
-    return c;
-  },
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.title ?? "Case"} · EVIDENCE OS` }] }),
+  head: () => ({ meta: [{ title: "Case · EVIDENCE OS" }] }),
   notFoundComponent: () => (
     <div className="p-10 text-center text-muted-foreground">Case not found.</div>
   ),
-  component: CaseWorkspace,
+  component: CaseWorkspaceRoute,
 });
 
-function CaseWorkspace() {
-  const c = Route.useLoaderData();
+function CaseWorkspaceRoute() {
+  const { caseId } = Route.useParams();
+  const mock = cases.find((x) => x.id === caseId);
+  if (mock) return <CaseWorkspace c={mock} />;
+  return <RealCaseWorkspace caseId={caseId} />;
+}
+
+function CaseWorkspace({ c }: { c: (typeof cases)[number] }) {
   const [tab, setTab] = useState<TabId>("overview");
   const caseEvidence = evidenceFiles.filter((e) => e.caseId === c.id);
   const caseTimeline = timelineEvents.filter((e) => e.caseId === c.id);
