@@ -167,7 +167,8 @@ function EvidencePanel({ caseId, evidence }: { caseId: string; evidence: Evidenc
   );
 }
 
-function DownloadBtn({ path, name }: { path: string; name: string }) {
+function DownloadBtn({ path, name }: { path: string | null; name: string }) {
+  if (!path) return null;
   return (
     <Button
       size="sm"
