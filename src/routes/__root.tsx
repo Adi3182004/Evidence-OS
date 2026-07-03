@@ -10,6 +10,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { TopBar } from "@/components/layout/top-bar";
 import { Toaster } from "@/components/ui/sonner";
+import { AuthGate } from "@/components/auth/auth-gate";
 
 function NotFoundComponent() {
   return (
@@ -91,6 +92,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <AuthGate>
       {isChrome ? (
         <SidebarProvider>
           <div className="dark flex min-h-screen w-full bg-background text-foreground">
@@ -110,6 +112,7 @@ function RootComponent() {
           <Toaster theme="dark" />
         </div>
       )}
+      </AuthGate>
     </QueryClientProvider>
   );
 }

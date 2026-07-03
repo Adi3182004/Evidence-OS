@@ -1,10 +1,10 @@
+import { RelTime } from "@/components/shared/rel-time";
 import { createFileRoute } from "@tanstack/react-router";
 import { Bell, CheckCheck, FileText, MessageSquare, Upload, User } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { Button } from "@/components/ui/button";
 import { notifications } from "@/lib/mock-data";
-import { relTime } from "@/lib/format";
 
 const iconFor = { processing: Bell, upload: Upload, comment: MessageSquare, report: FileText, mention: User, update: Bell };
 
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/notifications")({
                     {!n.read && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
                   </div>
                   <p className="mt-0.5 text-sm text-muted-foreground">{n.body}</p>
-                  <div className="mono mt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">{relTime(n.ts)} · {n.kind}</div>
+                  <div className="mono mt-1 text-[10.5px] uppercase tracking-wider text-muted-foreground"><RelTime iso={n.ts}/> · {n.kind}</div>
                 </div>
               </div>
             );

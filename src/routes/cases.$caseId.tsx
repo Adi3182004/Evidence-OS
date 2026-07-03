@@ -1,4 +1,6 @@
-import { createFileRoute, notFound, Link } from "@tanstack/react-router";
+import { RelTime } from "@/components/shared/rel-time";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { RealCaseWorkspace } from "@/features/cases/real-case-workspace";
 import { useState } from "react";
 import {
   FileText, Clock, Waypoints, Image as ImageIcon, StickyNote, CheckSquare, Users,
@@ -10,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { CaseStatusBadge, PriorityBadge } from "@/components/shared/badges";
 import { Avatar } from "@/components/shared/avatar";
 import { cases, evidenceFiles, timelineEvents, people, vehicles, organizations, tasks, reports, activity } from "@/lib/mock-data";
-import { relTime, bytes, shortDate } from "@/lib/format";
+import { bytes, shortDate } from "@/lib/format";
 import { EvidenceGridInline } from "@/features/evidence/evidence-grid-inline";
 import { TimelineTrack } from "@/features/timeline/timeline-track";
 import { GraphCanvas } from "@/features/graph/graph-canvas";
@@ -35,20 +37,21 @@ const TABS = [
 type TabId = typeof TABS[number]["id"];
 
 export const Route = createFileRoute("/cases/$caseId")({
-  loader: ({ params }) => {
-    const c = cases.find((x) => x.id === params.caseId);
-    if (!c) throw notFound();
-    return c;
-  },
-  head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.title ?? "Case"} · EVIDENCE OS` }] }),
+  head: () => ({ meta: [{ title: "Case · EVIDENCE OS" }] }),
   notFoundComponent: () => (
     <div className="p-10 text-center text-muted-foreground">Case not found.</div>
   ),
-  component: CaseWorkspace,
+  component: CaseWorkspaceRoute,
 });
 
-function CaseWorkspace() {
-  const c = Route.useLoaderData();
+function CaseWorkspaceRoute() {
+  const { caseId } = Route.useParams();
+  const mock = cases.find((x) => x.id === caseId);
+  if (mock) return <CaseWorkspace c={mock} />;
+  return <RealCaseWorkspace caseId={caseId} />;
+}
+
+function CaseWorkspace({ c }: { c: (typeof cases)[number] }) {
   const [tab, setTab] = useState<TabId>("overview");
   const caseEvidence = evidenceFiles.filter((e) => e.caseId === c.id);
   const caseTimeline = timelineEvents.filter((e) => e.caseId === c.id);
@@ -181,7 +184,7 @@ function Overview({ c, evidence, timeline, activity }: any) {
           {activity.slice(0, 5).map((a: any) => (
             <div key={a.id} className="text-sm">
               <div><span className="font-medium">{a.actor}</span> <span className="text-muted-foreground">{a.verb}</span> <span className="font-medium">{a.target}</span></div>
-              <div className="mono text-[10.5px] text-muted-foreground">{relTime(a.ts)}</div>
+              <div className="mono text-[10.5px] text-muted-foreground"><RelTime iso={a.ts}/></div>
             </div>
           ))}
         </div>
@@ -221,7 +224,7 @@ function TasksPanel({ tasks }: any) {
           <div className="mt-3 space-y-2">
             {tasks.filter((t: any) => t.status === s).map((t: any) => (
               <div key={t.id} className="rounded-md border border-border bg-surface-1/70 p-3">
-                <div className="flex items-center justify-between"><PriorityBadge value={t.priority} /><span className="mono text-[10.5px] text-muted-foreground">{relTime(t.due)}</span></div>
+                <div className="flex items-center justify-between"><PriorityBadge value={t.priority} /><span className="mono text-[10.5px] text-muted-foreground"><RelTime iso={t.due}/></span></div>
                 <div className="mt-2 text-sm font-medium">{t.title}</div>
                 <div className="mono mt-1 text-[10.5px] text-muted-foreground">{t.assignee}</div>
               </div>
@@ -325,7 +328,7 @@ function ReportsPanel({ reports }: any) {
             <FileBarChart2 className="h-3.5 w-3.5" /> {r.template}
           </div>
           <div className="mt-2 font-medium">{r.title}</div>
-          <div className="mono mt-2 text-[10.5px] text-muted-foreground">{r.pages} pages · {r.author} · {relTime(r.createdAt)}</div>
+          <div className="mono mt-2 text-[10.5px] text-muted-foreground">{r.pages} pages · {r.author} · <RelTime iso={r.createdAt}/></div>
           <div className="mt-3 flex gap-2"><Button size="sm" variant="outline">Preview</Button><Button size="sm">Export PDF</Button></div>
         </GlassCard>
       )) : <Empty label="No reports generated for this case yet." />}
@@ -343,7 +346,7 @@ function ActivityPanel({ events }: any) {
             <div className="mt-1 h-1.5 w-1.5 rounded-full bg-primary" />
             <div>
               <div className="text-sm"><span className="font-medium">{a.actor}</span> <span className="text-muted-foreground">{a.verb}</span> <span className="font-medium">{a.target}</span></div>
-              <div className="mono text-[10.5px] text-muted-foreground">{relTime(a.ts)}</div>
+              <div className="mono text-[10.5px] text-muted-foreground"><RelTime iso={a.ts}/></div>
             </div>
           </div>
         ))}

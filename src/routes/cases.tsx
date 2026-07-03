@@ -1,15 +1,21 @@
+import { RelTime } from "@/components/shared/rel-time";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Filter, LayoutGrid, List, Plus, Search } from "lucide-react";
+import { Filter, LayoutGrid, List, Plus, Search, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CaseStatusBadge, PriorityBadge } from "@/components/shared/badges";
-import { Avatar } from "@/components/shared/avatar";
-import { cases } from "@/lib/mock-data";
-import { relTime } from "@/lib/format";
-import type { Case, Priority, CaseStatus } from "@/lib/types";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { listCases, createCase, type CaseRow } from "@/lib/api";
+import { toast } from "sonner";
+
+type Priority = CaseRow["priority"];
+type CStatus = CaseRow["status"];
 
 export const Route = createFileRoute("/cases")({
   head: () => ({ meta: [{ title: "Cases · EVIDENCE OS" }] }),
@@ -20,10 +26,12 @@ function CasesPage() {
   const [view, setView] = useState<"grid" | "list">("list");
   const [q, setQ] = useState("");
   const [priority, setPriority] = useState<Priority | "all">("all");
-  const [status, setStatus] = useState<CaseStatus | "all">("all");
+  const [status, setStatus] = useState<CStatus | "all">("all");
+
+  const { data: cases = [], isLoading } = useQuery({ queryKey: ["cases"], queryFn: listCases });
 
   const filtered = cases.filter((c) =>
-    (q === "" || (c.title + c.code + c.description).toLowerCase().includes(q.toLowerCase())) &&
+    (q === "" || (c.title + c.code + (c.description ?? "")).toLowerCase().includes(q.toLowerCase())) &&
     (priority === "all" || c.priority === priority) &&
     (status === "all" || c.status === status)
   );
@@ -34,7 +42,7 @@ function CasesPage() {
         eyebrow="Investigations"
         title="Cases"
         description="All active, pending, and closed investigations across your organization."
-        actions={<Button size="sm"><Plus className="mr-1.5 h-4 w-4" /> New investigation</Button>}
+        actions={<NewCaseDialog />}
       />
 
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-6 py-3">
@@ -51,7 +59,15 @@ function CasesPage() {
       </div>
 
       <div className="p-6">
-        {view === "list" ? (
+        {isLoading ? (
+          <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
+        ) : filtered.length === 0 ? (
+          <GlassCard className="p-12 text-center">
+            <h3 className="text-base font-semibold">No investigations yet</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Create your first case to start uploading evidence, building timelines, and mapping relationships.</p>
+            <div className="mt-4 inline-flex"><NewCaseDialog /></div>
+          </GlassCard>
+        ) : view === "list" ? (
           <GlassCard className="overflow-hidden">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-surface-1/60">
@@ -59,9 +75,8 @@ function CasesPage() {
                   <th className="px-4 py-3 text-left font-medium">Case</th>
                   <th className="px-4 py-3 text-left font-medium">Priority</th>
                   <th className="px-4 py-3 text-left font-medium">Status</th>
-                  <th className="px-4 py-3 text-left font-medium">Owner</th>
-                  <th className="px-4 py-3 text-right font-medium">Evidence</th>
                   <th className="px-4 py-3 text-right font-medium">Risk</th>
+                  <th className="px-4 py-3 text-right font-medium">Progress</th>
                   <th className="px-4 py-3 text-right font-medium">Updated</th>
                 </tr>
               </thead>
@@ -76,17 +91,9 @@ function CasesPage() {
                     </td>
                     <td className="px-4 py-3"><PriorityBadge value={c.priority} /></td>
                     <td className="px-4 py-3"><CaseStatusBadge value={c.status} /></td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <Avatar initials={c.owner.initials} color={c.owner.avatarColor} size={22} />
-                        <span className="text-sm">{c.owner.name}</span>
-                      </div>
-                    </td>
-                    <td className="mono px-4 py-3 text-right">{c.evidenceCount}</td>
-                    <td className="mono px-4 py-3 text-right">
-                      <RiskChip value={c.risk} />
-                    </td>
-                    <td className="mono px-4 py-3 text-right text-xs text-muted-foreground">{relTime(c.updatedAt)}</td>
+                    <td className="mono px-4 py-3 text-right"><RiskChip value={c.risk} /></td>
+                    <td className="mono px-4 py-3 text-right">{c.progress}%</td>
+                    <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={c.updated_at ?? new Date().toISOString()}/></td>
                   </tr>
                 ))}
               </tbody>
@@ -99,6 +106,66 @@ function CasesPage() {
         )}
       </div>
     </div>
+  );
+}
+
+function NewCaseDialog() {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ code: "", title: "", description: "", priority: "medium" as Priority, location: "" });
+  const qc = useQueryClient();
+  const mut = useMutation({
+    mutationFn: () => createCase(form),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["cases"] });
+      toast.success("Case created");
+      setOpen(false);
+      setForm({ code: "", title: "", description: "", priority: "medium", location: "" });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Failed to create case"),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm"><Plus className="mr-1.5 h-4 w-4" /> New investigation</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>New investigation</DialogTitle></DialogHeader>
+        <form onSubmit={(e) => { e.preventDefault(); mut.mutate(); }} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Case code" value={form.code} onChange={(v: string) => setForm({ ...form, code: v })} placeholder="EVO-2026-001" required />
+            <div>
+              <div className="mono mb-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Priority</div>
+              <Select value={form.priority} onValueChange={(v) => setForm({ ...form, priority: v as Priority })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(["low","medium","high","critical"] as Priority[]).map((p) => <SelectItem key={p} value={p} className="capitalize">{p}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <Field label="Title" value={form.title} onChange={(v: string) => setForm({ ...form, title: v })} required />
+          <div>
+            <div className="mono mb-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Description</div>
+            <Textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          </div>
+          <Field label="Location" value={form.location} onChange={(v: string) => setForm({ ...form, location: v })} />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={mut.isPending}>{mut.isPending ? "Creating…" : "Create case"}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Field({ label, value, onChange, ...rest }: any) {
+  return (
+    <label className="block">
+      <div className="mono mb-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <Input value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
+    </label>
   );
 }
 
@@ -120,7 +187,7 @@ function RiskChip({ value }: { value: number }) {
   return <span className={color}>{value}</span>;
 }
 
-function CaseCard({ c }: { c: Case }) {
+function CaseCard({ c }: { c: CaseRow }) {
   return (
     <Link to="/cases/$caseId" params={{ caseId: c.id }} className="glass-panel group block rounded-xl p-5 transition hover:-translate-y-0.5 hover:border-border-strong">
       <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">{c.code}</div>
@@ -130,16 +197,9 @@ function CaseCard({ c }: { c: Case }) {
         <PriorityBadge value={c.priority} />
         <CaseStatusBadge value={c.status} />
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border pt-3">
-        <div className="mono"><div className="text-[10px] uppercase tracking-wider text-muted-foreground">Evidence</div><div className="text-sm">{c.evidenceCount}</div></div>
-        <div className="mono"><div className="text-[10px] uppercase tracking-wider text-muted-foreground">Timeline</div><div className="text-sm">{c.timelineEvents}</div></div>
-        <div className="mono"><div className="text-[10px] uppercase tracking-wider text-muted-foreground">Risk</div><div className="text-sm"><RiskChip value={c.risk} /></div></div>
-      </div>
-      <div className="mt-4 flex items-center justify-between">
-        <div className="flex -space-x-2">
-          {c.team.slice(0, 3).map((u) => <Avatar key={u.id} initials={u.initials} color={u.avatarColor} size={22} className="ring-2 ring-surface-2" />)}
-        </div>
-        <span className="mono text-[10.5px] text-muted-foreground">{relTime(c.updatedAt)}</span>
+      <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+        <div className="mono text-[10.5px] text-muted-foreground">Risk <RiskChip value={c.risk} /> · Progress {c.progress}%</div>
+        <span className="mono text-[10.5px] text-muted-foreground"><RelTime iso={c.updated_at ?? new Date().toISOString()}/></span>
       </div>
     </Link>
   );

@@ -1,11 +1,38 @@
-import { Search, Bell, Command, Plus, HelpCircle } from "lucide-react";
+import { Search, Bell, Command, Plus, HelpCircle, LogOut } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import { Link } from "@tanstack/react-router";
-import { notifications } from "@/lib/mock-data";
+import { Link, useRouter } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { listNotifications, getMyProfile } from "@/lib/api";
+import { useAuth, signOut } from "@/hooks/use-auth";
+import { Avatar } from "@/components/shared/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export function TopBar() {
-  const unread = notifications.filter((n) => !n.read).length;
+  const { isAuthenticated } = useAuth();
+  const router = useRouter();
+  const { data: notifs = [] } = useQuery({
+    queryKey: ["notifications"],
+    queryFn: listNotifications,
+    enabled: isAuthenticated,
+  });
+  const { data: profile } = useQuery({
+    queryKey: ["me"],
+    queryFn: getMyProfile,
+    enabled: isAuthenticated,
+  });
+  const unread = notifs.filter((n) => !n.read).length;
+
+  const initials = profile?.initials ?? (profile?.display_name?.slice(0, 2).toUpperCase() ?? "??");
+  const color = profile?.avatar_color ?? "oklch(0.60 0.15 250)";
+
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/70 px-3 backdrop-blur-xl">
       <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
@@ -32,6 +59,34 @@ export function TopBar() {
           </Link>
         </Button>
         <Button variant="ghost" size="icon"><HelpCircle className="h-4 w-4" /></Button>
+
+        {isAuthenticated && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="ml-1 rounded-full outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                <Avatar initials={initials} color={color} size={28} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel>
+                <div className="text-sm font-medium">{profile?.display_name ?? "Account"}</div>
+                <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{profile?.email ?? ""}</div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild><Link to="/settings">Settings</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/notifications">Notifications</Link></DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={async () => {
+                  await signOut();
+                  router.navigate({ to: "/auth/login" });
+                }}
+              >
+                <LogOut className="mr-2 h-3.5 w-3.5" /> Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </header>
   );

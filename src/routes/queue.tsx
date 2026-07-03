@@ -1,9 +1,10 @@
+import { RelTime } from "@/components/shared/rel-time";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { ProcessingBadge } from "@/components/shared/badges";
 import { evidenceFiles } from "@/lib/mock-data";
-import { bytes, relTime } from "@/lib/format";
+import { bytes } from "@/lib/format";
 
 export const Route = createFileRoute("/queue")({
   head: () => ({ meta: [{ title: "Processing Queue · EVIDENCE OS" }] }),
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/queue")({
                     </div>
                   </td>
                   <td className="mono px-4 py-2.5 text-right text-xs">{bytes(f.size)}</td>
-                  <td className="mono px-4 py-2.5 text-right text-xs text-muted-foreground">{relTime(f.uploadedAt)}</td>
+                  <td className="mono px-4 py-2.5 text-right text-xs text-muted-foreground"><RelTime iso={f.uploadedAt}/></td>
                 </tr>
               ))}
             </tbody>

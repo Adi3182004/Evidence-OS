@@ -1,3 +1,4 @@
+import { RelTime } from "@/components/shared/rel-time";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Activity, AlertTriangle, ArrowUpRight, Boxes, Cpu, Database, FileSearch,
@@ -14,7 +15,7 @@ import { Avatar } from "@/components/shared/avatar";
 import {
   cases, evidenceFiles, notifications, activity, storageStats, processingActivity, riskHeatmap, users,
 } from "@/lib/mock-data";
-import { relTime, bytes } from "@/lib/format";
+import { bytes } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard · EVIDENCE OS" }, { name: "description", content: "Command center for active investigations, processing queue, and evidence intelligence." }] }),
@@ -179,7 +180,7 @@ function DashboardPage() {
                 <Activity className="mt-0.5 h-3.5 w-3.5 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate"><span className="font-medium">{a.actor}</span> <span className="text-muted-foreground">{a.verb}</span> <span className="font-medium">{a.target}</span></div>
-                  <div className="mono text-[11px] text-muted-foreground">{relTime(a.ts)}</div>
+                  <div className="mono text-[11px] text-muted-foreground"><RelTime iso={a.ts}/></div>
                 </div>
               </div>
             ))}

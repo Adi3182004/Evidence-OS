@@ -1,10 +1,10 @@
+import { RelTime } from "@/components/shared/rel-time";
 import { createFileRoute } from "@tanstack/react-router";
 import { FileBarChart2, FileText, Clock, ShieldAlert, Users, Activity, Waypoints, Layers } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { Button } from "@/components/ui/button";
 import { reports } from "@/lib/mock-data";
-import { relTime } from "@/lib/format";
 
 export const Route = createFileRoute("/reports")({
   head: () => ({ meta: [{ title: "Reports · EVIDENCE OS" }] }),
@@ -73,7 +73,7 @@ function ReportsPage() {
                     }`}>{r.status}</span>
                   </td>
                   <td className="mono px-4 py-3 text-right">{r.pages || "—"}</td>
-                  <td className="mono px-4 py-3 text-right text-xs text-muted-foreground">{relTime(r.createdAt)}</td>
+                  <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={r.createdAt}/></td>
                   <td className="px-4 py-3 text-right"><Button size="sm" variant="ghost">Open</Button></td>
                 </tr>
               ))}

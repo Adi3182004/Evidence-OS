@@ -1,3 +1,4 @@
+import { RelTime } from "@/components/shared/rel-time";
 import { Link } from "@tanstack/react-router";
 import {
   FileText, FileImage, FileVideo, FileAudio, FileSpreadsheet, FileArchive, Mail, ScrollText, File as FileIcon,
@@ -5,7 +6,7 @@ import {
 } from "lucide-react";
 import type { EvidenceFile, FileKind } from "@/lib/types";
 import { EvidenceStatusBadge, ProcessingBadge } from "@/components/shared/badges";
-import { bytes, relTime } from "@/lib/format";
+import { bytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const iconFor: Record<FileKind, any> = {
@@ -45,7 +46,7 @@ export function EvidenceGridInline({ files, compact = false }: { files: Evidence
               )}
               <div className="mono mt-2 flex items-center justify-between text-[10.5px] text-muted-foreground">
                 <span>{bytes(f.size)} · v{f.version}</span>
-                <span>{relTime(f.uploadedAt)}</span>
+                <span><RelTime iso={f.uploadedAt}/></span>
               </div>
             </div>
           </div>
