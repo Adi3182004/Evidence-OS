@@ -154,7 +154,7 @@ function EvidencePanel({ caseId, evidence }: { caseId: string; evidence: Evidenc
                 <td className="mono px-4 py-3 text-[11px] uppercase text-muted-foreground">{e.kind}</td>
                 <td className="mono px-4 py-3 text-right">{bytes(Number(e.size ?? 0))}</td>
                 <td className="mono px-4 py-3 text-[11px] uppercase text-muted-foreground">{e.processing}</td>
-                <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={e.created_at} /></td>
+                <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={e.created_at ?? new Date().toISOString()} /></td>
                 <td className="px-4 py-3 text-right">
                   <DownloadBtn path={e.storage_path} name={e.name} />
                 </td>
