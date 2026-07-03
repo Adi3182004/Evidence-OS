@@ -133,7 +133,7 @@ function NewCaseDialog() {
         <DialogHeader><DialogTitle>New investigation</DialogTitle></DialogHeader>
         <form onSubmit={(e) => { e.preventDefault(); mut.mutate(); }} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Case code" value={form.code} onChange={(v) => setForm({ ...form, code: v })} placeholder="EVO-2026-001" required />
+            <Field label="Case code" value={form.code} onChange={(v: string) => setForm({ ...form, code: v })} placeholder="EVO-2026-001" required />
             <div>
               <div className="mono mb-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Priority</div>
               <Select value={form.priority} onValueChange={(v) => setForm({ ...form, priority: v as Priority })}>
@@ -144,12 +144,12 @@ function NewCaseDialog() {
               </Select>
             </div>
           </div>
-          <Field label="Title" value={form.title} onChange={(v) => setForm({ ...form, title: v })} required />
+          <Field label="Title" value={form.title} onChange={(v: string) => setForm({ ...form, title: v })} required />
           <div>
             <div className="mono mb-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">Description</div>
             <Textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </div>
-          <Field label="Location" value={form.location} onChange={(v) => setForm({ ...form, location: v })} />
+          <Field label="Location" value={form.location} onChange={(v: string) => setForm({ ...form, location: v })} />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={mut.isPending}>{mut.isPending ? "Creating…" : "Create case"}</Button>
