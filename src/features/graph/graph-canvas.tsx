@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { graphNodes, graphEdges } from "@/lib/mock-data";
-import type { GraphNode } from "@/lib/types";
+import { useMemo, useRef, useState } from "react";
+import { graphNodes as defaultNodes, graphEdges as defaultEdges } from "@/lib/mock-data";
+import type { GraphNode, GraphEdge } from "@/lib/types";
 
 const kindColor: Record<GraphNode["kind"], string> = {
   person: "oklch(0.72 0.18 295)",
