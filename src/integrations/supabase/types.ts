@@ -209,6 +209,50 @@ export type Database = {
           },
         ]
       }
+      locations: {
+        Row: {
+          address: string | null
+          case_id: string
+          created_at: string
+          id: string
+          kind: string | null
+          lat: number | null
+          lng: number | null
+          name: string
+          notes: string | null
+        }
+        Insert: {
+          address?: string | null
+          case_id: string
+          created_at?: string
+          id?: string
+          kind?: string | null
+          lat?: number | null
+          lng?: number | null
+          name: string
+          notes?: string | null
+        }
+        Update: {
+          address?: string | null
+          case_id?: string
+          created_at?: string
+          id?: string
+          kind?: string | null
+          lat?: number | null
+          lng?: number | null
+          name?: string
+          notes?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "locations_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           body: string | null
@@ -338,6 +382,69 @@ export type Database = {
           },
         ]
       }
+      processing_jobs: {
+        Row: {
+          case_id: string
+          completed_at: string | null
+          created_at: string
+          error: string | null
+          evidence_id: string
+          id: string
+          message: string | null
+          progress: number
+          result: Json | null
+          stage: string
+          started_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          case_id: string
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          evidence_id: string
+          id?: string
+          message?: string | null
+          progress?: number
+          result?: Json | null
+          stage: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          case_id?: string
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          evidence_id?: string
+          id?: string
+          message?: string | null
+          progress?: number
+          result?: Json | null
+          stage?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processing_jobs_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "processing_jobs_evidence_id_fkey"
+            columns: ["evidence_id"]
+            isOneToOne: false
+            referencedRelation: "evidence"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_color: string | null
@@ -373,6 +480,53 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      relationships: {
+        Row: {
+          case_id: string
+          confidence: number | null
+          created_at: string
+          id: string
+          label: string | null
+          source_id: string
+          source_type: string
+          target_id: string
+          target_type: string
+          weight: number | null
+        }
+        Insert: {
+          case_id: string
+          confidence?: number | null
+          created_at?: string
+          id?: string
+          label?: string | null
+          source_id: string
+          source_type: string
+          target_id: string
+          target_type: string
+          weight?: number | null
+        }
+        Update: {
+          case_id?: string
+          confidence?: number | null
+          created_at?: string
+          id?: string
+          label?: string | null
+          source_id?: string
+          source_type?: string
+          target_id?: string
+          target_type?: string
+          weight?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "relationships_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reports: {
         Row: {

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { graphNodes, graphEdges } from "@/lib/mock-data";
-import type { GraphNode } from "@/lib/types";
+import { useMemo, useRef, useState } from "react";
+import { graphNodes as defaultNodes, graphEdges as defaultEdges } from "@/lib/mock-data";
+import type { GraphNode, GraphEdge } from "@/lib/types";
 
 const kindColor: Record<GraphNode["kind"], string> = {
   person: "oklch(0.72 0.18 295)",
@@ -14,39 +14,33 @@ const kindColor: Record<GraphNode["kind"], string> = {
   case: "oklch(0.78 0.14 210)",
 };
 
-// Deterministic layout: spread nodes on a jittered circle, then run a couple
-// of quick spring iterations so linked nodes settle closer together.
-function layout() {
-  const n = graphNodes.length;
+function layout(nodes: GraphNode[], edges: GraphEdge[]) {
+  const n = Math.max(1, nodes.length);
   const pos = new Map<string, { x: number; y: number }>();
-  graphNodes.forEach((node, i) => {
+  nodes.forEach((node, i) => {
     const angle = (i / n) * Math.PI * 2;
     const r = 250 + ((i * 37) % 90);
     pos.set(node.id, { x: 400 + Math.cos(angle) * r, y: 300 + Math.sin(angle) * r });
   });
-  // spring
   for (let iter = 0; iter < 60; iter++) {
-    for (const e of graphEdges) {
-      const a = pos.get(e.source)!, b = pos.get(e.target)!;
+    for (const e of edges) {
+      const a = pos.get(e.source), b = pos.get(e.target);
+      if (!a || !b) continue;
       const dx = b.x - a.x, dy = b.y - a.y;
       const d = Math.sqrt(dx * dx + dy * dy) || 1;
-      const target = 180;
-      const f = (d - target) * 0.02;
+      const f = (d - 180) * 0.02;
       const ux = dx / d, uy = dy / d;
-      a.x += ux * f; a.y += uy * f;
-      b.x -= ux * f; b.y -= uy * f;
+      a.x += ux * f; a.y += uy * f; b.x -= ux * f; b.y -= uy * f;
     }
-    // repulsion
-    for (let i = 0; i < graphNodes.length; i++) {
-      for (let j = i + 1; j < graphNodes.length; j++) {
-        const a = pos.get(graphNodes[i].id)!, b = pos.get(graphNodes[j].id)!;
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = pos.get(nodes[i].id)!, b = pos.get(nodes[j].id)!;
         const dx = b.x - a.x, dy = b.y - a.y;
         const d = Math.sqrt(dx * dx + dy * dy) || 1;
         if (d < 130) {
           const f = (130 - d) * 0.05;
           const ux = dx / d, uy = dy / d;
-          a.x -= ux * f; a.y -= uy * f;
-          b.x += ux * f; b.y += uy * f;
+          a.x -= ux * f; a.y -= uy * f; b.x += ux * f; b.y += uy * f;
         }
       }
     }
@@ -54,35 +48,35 @@ function layout() {
   return pos;
 }
 
-export function GraphCanvas() {
-  const positions = useMemo(() => layout(), []);
+export function GraphCanvas({ nodes: nodesProp, edges: edgesProp }: { nodes?: GraphNode[]; edges?: GraphEdge[] } = {}) {
+  const nodes = nodesProp ?? defaultNodes;
+  const edges = edgesProp ?? defaultEdges;
+  const positions = useMemo(() => layout(nodes, edges), [nodes, edges]);
   const [selected, setSelected] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ x: number; y: number } | null>(null);
 
-  const selectedNode = graphNodes.find((n) => n.id === selected);
-  const selectedEdges = graphEdges.filter((e) => e.source === selected || e.target === selected);
+  const selectedNode = nodes.find((n) => n.id === selected);
+  const selectedEdges = edges.filter((e) => e.source === selected || e.target === selected);
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[1fr_320px]">
-      <div className="glass-panel relative aspect-[16/10] overflow-hidden rounded-xl bg-grid">
+    <div className="grid h-full gap-3 lg:grid-cols-[1fr_320px]">
+      <div className="glass-panel relative overflow-hidden rounded-xl bg-grid">
         <div className="absolute left-3 top-3 z-10 flex gap-1 rounded-md border border-border bg-surface-1/80 p-1 backdrop-blur">
           <button className="mono rounded px-2 py-1 text-[11px] hover:bg-surface-2" onClick={() => setZoom((z) => Math.min(2, z + 0.15))}>+</button>
           <button className="mono rounded px-2 py-1 text-[11px] hover:bg-surface-2" onClick={() => setZoom((z) => Math.max(0.5, z - 0.15))}>−</button>
           <button className="mono rounded px-2 py-1 text-[11px] hover:bg-surface-2" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}>fit</button>
         </div>
-        <svg
-          viewBox="0 0 800 600"
-          className="h-full w-full cursor-grab active:cursor-grabbing"
+        <svg viewBox="0 0 800 600" className="h-full w-full cursor-grab active:cursor-grabbing"
           onMouseDown={(e) => { dragRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y }; }}
           onMouseMove={(e) => { if (dragRef.current) setPan({ x: e.clientX - dragRef.current.x, y: e.clientY - dragRef.current.y }); }}
           onMouseUp={() => { dragRef.current = null; }}
-          onMouseLeave={() => { dragRef.current = null; }}
-        >
+          onMouseLeave={() => { dragRef.current = null; }}>
           <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
-            {graphEdges.map((e) => {
-              const a = positions.get(e.source)!, b = positions.get(e.target)!;
+            {edges.map((e) => {
+              const a = positions.get(e.source), b = positions.get(e.target);
+              if (!a || !b) return null;
               const highlight = selected && (e.source === selected || e.target === selected);
               return (
                 <g key={e.id}>
@@ -91,8 +85,9 @@ export function GraphCanvas() {
                 </g>
               );
             })}
-            {graphNodes.map((n) => {
-              const p = positions.get(n.id)!;
+            {nodes.map((n) => {
+              const p = positions.get(n.id);
+              if (!p) return null;
               const isSel = selected === n.id;
               const r = n.risk ? 10 + (n.risk / 100) * 10 : 12;
               return (
@@ -105,7 +100,7 @@ export function GraphCanvas() {
             })}
           </g>
         </svg>
-        <div className="absolute bottom-3 left-3 flex gap-3 rounded-md border border-border bg-surface-1/80 px-3 py-2 mono text-[10.5px] backdrop-blur">
+        <div className="mono absolute bottom-3 left-3 flex flex-wrap gap-3 rounded-md border border-border bg-surface-1/80 px-3 py-2 text-[10.5px] backdrop-blur">
           {(Object.keys(kindColor) as (keyof typeof kindColor)[]).map((k) => (
             <span key={k} className="flex items-center gap-1 uppercase tracking-wider text-muted-foreground">
               <span className="h-2 w-2 rounded-full" style={{ background: kindColor[k] }} /> {k}
@@ -129,7 +124,8 @@ export function GraphCanvas() {
             <div className="mono mt-4 text-[10.5px] uppercase tracking-wider text-muted-foreground">Connections</div>
             <div className="mt-2 space-y-1.5">
               {selectedEdges.map((e) => {
-                const other = graphNodes.find((n) => n.id === (e.source === selected ? e.target : e.source))!;
+                const other = nodes.find((n) => n.id === (e.source === selected ? e.target : e.source));
+                if (!other) return null;
                 return (
                   <div key={e.id} className="rounded border border-border bg-surface-1/60 p-2 text-xs">
                     <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{e.label}</div>

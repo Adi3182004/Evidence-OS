@@ -1,135 +1,168 @@
 import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { ArrowLeft, Upload, Loader2, FileText, Download, Share2 } from "lucide-react";
+import {
+  ArrowLeft, Upload, Loader2, FileText, Download, Share2, Sparkles,
+  ShieldAlert, Plus, Trash2, Users, Building2, Car, MapPin,
+  ListChecks, BookOpen, Activity as ActivityIcon, Clock, Network,
+} from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getCase, listEvidence, uploadEvidence, type EvidenceRow } from "@/lib/api";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  getCase, listEvidence, uploadEvidence, listTimeline, createTimelineEvent, deleteTimelineEvent,
+  listTasks, createTask, updateTaskStatus, deleteTask,
+  listPeople, createPerson, deletePerson,
+  listOrgs, createOrg, deleteOrg,
+  listVehicles, createVehicle, deleteVehicle,
+  listLocations, createLocation, deleteLocation,
+  listReports, createReport, finalizeReport,
+  listProcessingJobs, listRelationships,
+  type EvidenceRow, type TaskRow, type PersonRow, type OrganizationRow, type VehicleRow, type LocationRow, type TimelineEventRow, type ReportRow, type ProcessingJobRow,
+} from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
+import { summarizeCase, scoreCaseRisk, summarizeEvidence } from "@/lib/ai.functions";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CaseStatusBadge, PriorityBadge } from "@/components/shared/badges";
 import { RelTime } from "@/components/shared/rel-time";
 import { bytes } from "@/lib/format";
 import { toast } from "sonner";
+import { useCaseRealtime } from "@/hooks/use-case-realtime";
+import { GraphCanvas } from "@/features/graph/graph-canvas";
+import type { GraphNode, GraphEdge } from "@/lib/types";
 
 export function RealCaseWorkspace({ caseId }: { caseId: string }) {
   const { data: c, isLoading } = useQuery({ queryKey: ["case", caseId], queryFn: () => getCase(caseId) });
-  const { data: evidence = [] } = useQuery({ queryKey: ["evidence", caseId], queryFn: () => listEvidence(caseId), enabled: !!c });
+  useCaseRealtime(caseId);
 
-  if (isLoading) {
-    return <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>;
-  }
-  if (!c) {
-    return (
-      <div className="p-10 text-center text-muted-foreground">
-        <div>Case not found.</div>
-        <Link to="/cases" className="mt-3 inline-block text-primary underline">Back to cases</Link>
-      </div>
-    );
-  }
+  if (isLoading) return <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>;
+  if (!c) return (
+    <div className="p-10 text-center text-muted-foreground">
+      Case not found. <Link to="/cases" className="text-primary underline">Back to cases</Link>
+    </div>
+  );
 
   return (
     <div>
       <PageHeader
-        eyebrow={
-          <span className="flex items-center gap-2">
-            <Link to="/cases" className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3 w-3" /> Cases</Link>
-            <span>/ {c.code}</span>
-          </span>
-        }
+        eyebrow={<span className="flex items-center gap-2">
+          <Link to="/cases" className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3 w-3" /> Cases</Link>
+          <span>/ {c.code}</span>
+        </span>}
         title={c.title}
         description={c.description ?? undefined}
-        actions={
-          <>
-            <div className="flex items-center gap-2"><PriorityBadge value={c.priority} /><CaseStatusBadge value={c.status} /></div>
-            <Button size="sm" variant="outline"><Share2 className="mr-1.5 h-3.5 w-3.5" /> Share</Button>
-            <Button size="sm"><Download className="mr-1.5 h-3.5 w-3.5" /> Export</Button>
-          </>
-        }
+        actions={<>
+          <div className="flex items-center gap-2"><PriorityBadge value={c.priority} /><CaseStatusBadge value={c.status} /></div>
+          <Button size="sm" variant="outline"><Share2 className="mr-1.5 h-3.5 w-3.5" /> Share</Button>
+          <Button size="sm"><Download className="mr-1.5 h-3.5 w-3.5" /> Export</Button>
+        </>}
       />
 
-      <div className="grid gap-4 p-6 lg:grid-cols-3">
-        <GlassCard className="p-5 lg:col-span-2">
-          <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">Case brief</div>
-          <p className="mt-2 text-sm leading-relaxed text-foreground/90">{c.description || "No description."}</p>
-          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Field label="Location" value={c.location ?? "—"} />
-            <Field label="Risk" value={String(c.risk)} />
-            <Field label="Progress" value={`${c.progress}%`} />
-            <Field label="Updated" value={<RelTime iso={c.updated_at} />} />
-          </div>
-        </GlassCard>
+      <div className="px-6 pb-10">
+        <Tabs defaultValue="overview">
+          <TabsList className="mb-4 h-auto flex-wrap gap-1 bg-transparent p-0">
+            {[
+              ["overview", "Overview"], ["evidence", "Evidence"], ["timeline", "Timeline"],
+              ["graph", "Graph"], ["tasks", "Tasks"], ["people", "People"],
+              ["orgs", "Organizations"], ["vehicles", "Vehicles"], ["locations", "Locations"],
+              ["queue", "Queue"], ["reports", "Reports"], ["ai", "AI"],
+            ].map(([k, l]) => (
+              <TabsTrigger key={k} value={k} className="border border-border data-[state=active]:border-primary/60 data-[state=active]:bg-primary/10">{l}</TabsTrigger>
+            ))}
+          </TabsList>
 
-        <GlassCard className="p-5">
-          <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">Stats</div>
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <Stat label="Evidence" value={evidence.length} />
-            <Stat label="Size" value={bytes(evidence.reduce((s, e) => s + Number(e.size ?? 0), 0))} />
-          </div>
-        </GlassCard>
-
-        <div className="lg:col-span-3">
-          <EvidencePanel caseId={c.id} evidence={evidence} />
-        </div>
+          <TabsContent value="overview"><OverviewTab caseId={caseId} c={c} /></TabsContent>
+          <TabsContent value="evidence"><EvidenceTab caseId={caseId} /></TabsContent>
+          <TabsContent value="timeline"><TimelineTab caseId={caseId} /></TabsContent>
+          <TabsContent value="graph"><GraphTab caseId={caseId} /></TabsContent>
+          <TabsContent value="tasks"><TasksTab caseId={caseId} /></TabsContent>
+          <TabsContent value="people"><PeopleTab caseId={caseId} /></TabsContent>
+          <TabsContent value="orgs"><OrgsTab caseId={caseId} /></TabsContent>
+          <TabsContent value="vehicles"><VehiclesTab caseId={caseId} /></TabsContent>
+          <TabsContent value="locations"><LocationsTab caseId={caseId} /></TabsContent>
+          <TabsContent value="queue"><QueueTab caseId={caseId} /></TabsContent>
+          <TabsContent value="reports"><ReportsTab caseId={caseId} /></TabsContent>
+          <TabsContent value="ai"><AiTab caseId={caseId} /></TabsContent>
+        </Tabs>
       </div>
     </div>
   );
 }
 
-function Field({ label, value }: { label: string; value: React.ReactNode }) {
+// ---------- Overview ----------
+function OverviewTab({ caseId, c }: { caseId: string; c: any }) {
+  const { data: evidence = [] } = useQuery({ queryKey: ["evidence", caseId], queryFn: () => listEvidence(caseId) });
+  const { data: people = [] } = useQuery({ queryKey: ["people", caseId], queryFn: () => listPeople(caseId) });
+  const { data: tasks = [] } = useQuery({ queryKey: ["tasks", caseId], queryFn: () => listTasks(caseId) });
+  const { data: timeline = [] } = useQuery({ queryKey: ["timeline", caseId], queryFn: () => listTimeline(caseId) });
+  const totalSize = evidence.reduce((s, e) => s + Number(e.size ?? 0), 0);
   return (
-    <div>
-      <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-sm">{value}</div>
+    <div className="grid gap-4 lg:grid-cols-3">
+      <GlassCard className="p-5 lg:col-span-2">
+        <Label>Case brief</Label>
+        <p className="mt-2 text-sm leading-relaxed text-foreground/90">{c.description || "No description."}</p>
+        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Field label="Location" value={c.location ?? "—"} />
+          <Field label="Risk" value={<span className={c.risk > 70 ? "text-destructive" : c.risk > 40 ? "text-warning" : "text-success"}>{c.risk}</span>} />
+          <Field label="Progress" value={`${c.progress}%`} />
+          <Field label="Updated" value={<RelTime iso={c.updated_at} />} />
+        </div>
+      </GlassCard>
+      <GlassCard className="p-5">
+        <Label>At a glance</Label>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <Stat label="Evidence" value={evidence.length} />
+          <Stat label="Storage" value={bytes(totalSize)} />
+          <Stat label="People" value={people.length} />
+          <Stat label="Tasks" value={tasks.length} />
+          <Stat label="Timeline" value={timeline.length} />
+          <Stat label="Open" value={tasks.filter((t) => t.status !== "done").length} />
+        </div>
+      </GlassCard>
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div>
-      <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-lg font-semibold">{value}</div>
-    </div>
-  );
-}
-
-function EvidencePanel({ caseId, evidence }: { caseId: string; evidence: EvidenceRow[] }) {
+// ---------- Evidence ----------
+function EvidenceTab({ caseId }: { caseId: string }) {
   const qc = useQueryClient();
+  const { data: evidence = [] } = useQuery({ queryKey: ["evidence", caseId], queryFn: () => listEvidence(caseId) });
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const summarizeFn = useServerFn(summarizeEvidence);
 
-  const mut = useMutation({
-    mutationFn: async (files: FileList) => {
-      for (const f of Array.from(files)) await uploadEvidence(caseId, f);
-    },
+  const upload = useMutation({
+    mutationFn: async (files: FileList) => { for (const f of Array.from(files)) await uploadEvidence(caseId, f); },
     onMutate: () => setUploading(true),
     onSettled: () => setUploading(false),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["evidence", caseId] });
-      toast.success("Evidence uploaded");
-    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("Evidence uploaded"); },
     onError: (e: any) => toast.error(e?.message ?? "Upload failed"),
+  });
+
+  const summarize = useMutation({
+    mutationFn: (id: string) => summarizeFn({ data: { evidenceId: id } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("AI summary generated"); },
+    onError: (e: any) => toast.error(e?.message ?? "AI failed"),
   });
 
   return (
     <GlassCard className="overflow-hidden">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <div><Label>Evidence</Label><div className="text-sm font-medium">{evidence.length} files</div></div>
         <div>
-          <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">Evidence</div>
-          <div className="text-sm font-medium">{evidence.length} files</div>
-        </div>
-        <div>
-          <input ref={input} type="file" multiple hidden onChange={(e) => e.target.files && mut.mutate(e.target.files)} />
+          <input ref={input} type="file" multiple hidden onChange={(e) => e.target.files && upload.mutate(e.target.files)} />
           <Button size="sm" onClick={() => input.current?.click()} disabled={uploading}>
-            {uploading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />}
-            Upload
+            {uploading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />} Upload
           </Button>
         </div>
       </div>
-
       {evidence.length === 0 ? (
-        <div className="p-10 text-center text-sm text-muted-foreground">No evidence yet. Upload files to attach them to this case.</div>
+        <Empty msg="No evidence yet. Upload files to attach them to this case." />
       ) : (
         <table className="w-full text-sm">
           <thead className="border-b border-border bg-surface-1/60">
@@ -137,7 +170,8 @@ function EvidencePanel({ caseId, evidence }: { caseId: string; evidence: Evidenc
               <th className="px-4 py-3 text-left font-medium">Name</th>
               <th className="px-4 py-3 text-left font-medium">Kind</th>
               <th className="px-4 py-3 text-right font-medium">Size</th>
-              <th className="px-4 py-3 text-left font-medium">Status</th>
+              <th className="px-4 py-3 text-left font-medium">Stage</th>
+              <th className="px-4 py-3 text-right font-medium">Progress</th>
               <th className="px-4 py-3 text-right font-medium">Uploaded</th>
               <th className="px-4 py-3"></th>
             </tr>
@@ -146,17 +180,23 @@ function EvidencePanel({ caseId, evidence }: { caseId: string; evidence: Evidenc
             {evidence.map((e) => (
               <tr key={e.id} className="hover:bg-surface-1/60">
                 <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="truncate">{e.name}</span>
-                  </div>
+                  <div className="flex items-center gap-2"><FileText className="h-3.5 w-3.5 text-muted-foreground" /><span className="truncate">{e.name}</span></div>
+                  {e.ai_summary && <div className="mt-1 max-w-md text-xs text-muted-foreground italic">{e.ai_summary}</div>}
                 </td>
                 <td className="mono px-4 py-3 text-[11px] uppercase text-muted-foreground">{e.kind}</td>
                 <td className="mono px-4 py-3 text-right">{bytes(Number(e.size ?? 0))}</td>
                 <td className="mono px-4 py-3 text-[11px] uppercase text-muted-foreground">{e.processing}</td>
-                <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={e.created_at ?? new Date().toISOString()} /></td>
                 <td className="px-4 py-3 text-right">
-                  <DownloadBtn path={e.storage_path} name={e.name} />
+                  <div className="ml-auto h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
+                    <div className="h-full bg-primary transition-all" style={{ width: `${e.progress ?? 0}%` }} />
+                  </div>
+                </td>
+                <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={e.created_at} /></td>
+                <td className="px-4 py-3 text-right">
+                  <div className="flex justify-end gap-1">
+                    <Button size="sm" variant="ghost" title="AI summary" disabled={summarize.isPending} onClick={() => summarize.mutate(e.id)}><Sparkles className="h-3.5 w-3.5" /></Button>
+                    <DownloadBtn path={e.storage_path} name={e.name} />
+                  </div>
                 </td>
               </tr>
             ))}
@@ -170,19 +210,448 @@ function EvidencePanel({ caseId, evidence }: { caseId: string; evidence: Evidenc
 function DownloadBtn({ path, name }: { path: string | null; name: string }) {
   if (!path) return null;
   return (
-    <Button
-      size="sm"
-      variant="ghost"
-      onClick={async () => {
-        const { data, error } = await supabase.storage.from("evidence").createSignedUrl(path, 60);
-        if (error || !data) return toast.error("Could not generate link");
-        const a = document.createElement("a");
-        a.href = data.signedUrl;
-        a.download = name;
-        a.click();
-      }}
-    >
-      <Download className="h-3.5 w-3.5" />
-    </Button>
+    <Button size="sm" variant="ghost" onClick={async () => {
+      const { data, error } = await supabase.storage.from("evidence").createSignedUrl(path, 60);
+      if (error || !data) return toast.error("Could not generate link");
+      const a = document.createElement("a"); a.href = data.signedUrl; a.download = name; a.click();
+    }}><Download className="h-3.5 w-3.5" /></Button>
+  );
+}
+
+// ---------- Timeline ----------
+function TimelineTab({ caseId }: { caseId: string }) {
+  const qc = useQueryClient();
+  const { data: events = [] } = useQuery({ queryKey: ["timeline", caseId], queryFn: () => listTimeline(caseId) });
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ title: "", kind: "communication", ts: "", actor: "", description: "" });
+  const create = useMutation({
+    mutationFn: () => createTimelineEvent({ case_id: caseId, title: form.title, kind: form.kind, ts: new Date(form.ts).toISOString(), actor: form.actor || null, description: form.description || null }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["timeline", caseId] }); setOpen(false); setForm({ title: "", kind: "communication", ts: "", actor: "", description: "" }); toast.success("Event added"); },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+  const del = useMutation({ mutationFn: (id: string) => deleteTimelineEvent(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["timeline", caseId] }) });
+
+  return (
+    <GlassCard className="overflow-hidden">
+      <SectionHeader label="Timeline" count={events.length} action={
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild><Button size="sm"><Plus className="mr-1.5 h-3.5 w-3.5" /> Event</Button></DialogTrigger>
+          <DialogContent><DialogHeader><DialogTitle>New timeline event</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <Input placeholder="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              <Input type="datetime-local" value={form.ts} onChange={(e) => setForm({ ...form, ts: e.target.value })} />
+              <Select value={form.kind} onValueChange={(v) => setForm({ ...form, kind: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {["communication", "meeting", "financial", "movement", "system", "note"].map((k) => <SelectItem key={k} value={k}>{k}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Input placeholder="Actor (optional)" value={form.actor} onChange={(e) => setForm({ ...form, actor: e.target.value })} />
+              <Textarea placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            </div>
+            <DialogFooter><Button disabled={!form.title || !form.ts || create.isPending} onClick={() => create.mutate()}>Create</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+      } />
+      {events.length === 0 ? <Empty msg="No timeline events yet." /> : (
+        <ol className="divide-y divide-border">
+          {events.map((e) => (
+            <li key={e.id} className="flex items-start gap-4 px-5 py-3">
+              <div className="mono flex w-40 shrink-0 flex-col text-[11px] text-muted-foreground">
+                <span className="text-foreground">{new Date(e.ts).toLocaleDateString()}</span>
+                <span>{new Date(e.ts).toLocaleTimeString()}</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="mono rounded-sm bg-surface-2 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">{e.kind}</span>
+                  <span className="font-medium">{e.title}</span>
+                  {e.actor && <span className="text-xs text-muted-foreground">• {e.actor}</span>}
+                </div>
+                {e.description && <div className="mt-1 text-xs text-muted-foreground">{e.description}</div>}
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => del.mutate(e.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+            </li>
+          ))}
+        </ol>
+      )}
+    </GlassCard>
+  );
+}
+
+// ---------- Graph ----------
+function GraphTab({ caseId }: { caseId: string }) {
+  const { data: people = [] } = useQuery({ queryKey: ["people", caseId], queryFn: () => listPeople(caseId) });
+  const { data: orgs = [] } = useQuery({ queryKey: ["orgs", caseId], queryFn: () => listOrgs(caseId) });
+  const { data: vehicles = [] } = useQuery({ queryKey: ["vehicles", caseId], queryFn: () => listVehicles(caseId) });
+  const { data: rels = [] } = useQuery({ queryKey: ["rels", caseId], queryFn: () => listRelationships(caseId) });
+
+  const nodes: GraphNode[] = [
+    ...people.map((p) => ({ id: p.id, kind: "person" as const, label: p.name })),
+    ...orgs.map((o) => ({ id: o.id, kind: "org" as const, label: o.name })),
+    ...vehicles.map((v) => ({ id: v.id, kind: "vehicle" as const, label: v.plate })),
+  ];
+  const edges: GraphEdge[] = rels.map((r) => ({ id: r.id, source: r.source_id, target: r.target_id, label: r.label ?? "" }));
+
+  return (
+    <GlassCard className="overflow-hidden">
+      <SectionHeader label="Knowledge Graph" count={nodes.length} />
+      {nodes.length === 0 ? <Empty msg="Add people, organizations, or vehicles to populate the graph." /> :
+        <div className="h-[520px] w-full"><GraphCanvas nodes={nodes} edges={edges} /></div>}
+    </GlassCard>
+  );
+}
+
+// ---------- Tasks (Kanban) ----------
+const COLUMNS: TaskRow["status"][] = ["todo", "in-progress", "review", "done"];
+function TasksTab({ caseId }: { caseId: string }) {
+  const qc = useQueryClient();
+  const { data: tasks = [] } = useQuery({ queryKey: ["tasks", caseId], queryFn: () => listTasks(caseId) });
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ title: "", description: "", priority: "medium" as TaskRow["priority"] });
+  const create = useMutation({
+    mutationFn: () => createTask({ case_id: caseId, title: form.title, description: form.description, priority: form.priority }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["tasks", caseId] }); setOpen(false); setForm({ title: "", description: "", priority: "medium" }); },
+  });
+  const setStatus = useMutation({ mutationFn: ({ id, status }: { id: string; status: TaskRow["status"] }) => updateTaskStatus(id, status), onSuccess: () => qc.invalidateQueries({ queryKey: ["tasks", caseId] }) });
+  const del = useMutation({ mutationFn: (id: string) => deleteTask(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["tasks", caseId] }) });
+
+  return (
+    <div>
+      <div className="mb-3 flex items-center justify-between">
+        <div><Label>Tasks</Label><div className="text-sm font-medium">{tasks.length} total</div></div>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild><Button size="sm"><Plus className="mr-1.5 h-3.5 w-3.5" /> Task</Button></DialogTrigger>
+          <DialogContent><DialogHeader><DialogTitle>New task</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <Input placeholder="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              <Textarea placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <Select value={form.priority} onValueChange={(v: any) => setForm({ ...form, priority: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>{["low", "medium", "high", "critical"].map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <DialogFooter><Button disabled={!form.title || create.isPending} onClick={() => create.mutate()}>Create</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+      <div className="grid gap-3 md:grid-cols-4">
+        {COLUMNS.map((col) => {
+          const items = tasks.filter((t) => t.status === col);
+          return (
+            <div key={col} onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { const id = e.dataTransfer.getData("id"); if (id) setStatus.mutate({ id, status: col }); }}>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{col.replace("-", " ")}</span>
+                <span className="mono text-[10.5px] text-muted-foreground">{items.length}</span>
+              </div>
+              <div className="space-y-2">
+                {items.map((t) => (
+                  <div key={t.id} draggable onDragStart={(e) => e.dataTransfer.setData("id", t.id)}
+                    className="glass-subtle cursor-grab rounded-md border border-border p-3 text-sm active:cursor-grabbing">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-medium">{t.title}</div>
+                      <PriorityBadge value={t.priority} />
+                    </div>
+                    {t.description && <div className="mt-1 text-xs text-muted-foreground line-clamp-2">{t.description}</div>}
+                    <div className="mt-2 flex justify-end"><Button size="sm" variant="ghost" onClick={() => del.mutate(t.id)}><Trash2 className="h-3 w-3" /></Button></div>
+                  </div>
+                ))}
+                {items.length === 0 && <div className="rounded-md border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Drop tasks here</div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ---------- People ----------
+function PeopleTab({ caseId }: { caseId: string }) {
+  const qc = useQueryClient();
+  const { data: rows = [] } = useQuery({ queryKey: ["people", caseId], queryFn: () => listPeople(caseId) });
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ name: "", role: "", organization: "", email: "", phone: "", location: "" });
+  const create = useMutation({
+    mutationFn: () => createPerson({ case_id: caseId, ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v || null])) as any }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["people", caseId] }); setOpen(false); setF({ name: "", role: "", organization: "", email: "", phone: "", location: "" }); },
+  });
+  const del = useMutation({ mutationFn: (id: string) => deletePerson(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["people", caseId] }) });
+  return <EntityTable icon={<Users className="h-3.5 w-3.5" />} label="People" columns={["Name", "Role", "Organization", "Email", "Phone"]} rows={rows}
+    render={(p: PersonRow) => [p.name, p.role, p.organization, p.email, p.phone]}
+    onDelete={(id) => del.mutate(id)}
+    createDialog={{ open, setOpen, form: (
+      <div className="space-y-3">
+        <Input placeholder="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        <Input placeholder="Role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} />
+        <Input placeholder="Organization" value={f.organization} onChange={(e) => setF({ ...f, organization: e.target.value })} />
+        <Input placeholder="Email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        <Input placeholder="Phone" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+        <Input placeholder="Location" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} />
+      </div>
+    ), submit: () => create.mutate(), disabled: !f.name || create.isPending }} />;
+}
+function OrgsTab({ caseId }: { caseId: string }) {
+  const qc = useQueryClient();
+  const { data: rows = [] } = useQuery({ queryKey: ["orgs", caseId], queryFn: () => listOrgs(caseId) });
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ name: "", type: "", country: "" });
+  const create = useMutation({
+    mutationFn: () => createOrg({ case_id: caseId, name: f.name, type: f.type || null, country: f.country || null }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["orgs", caseId] }); setOpen(false); setF({ name: "", type: "", country: "" }); },
+  });
+  const del = useMutation({ mutationFn: (id: string) => deleteOrg(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["orgs", caseId] }) });
+  return <EntityTable icon={<Building2 className="h-3.5 w-3.5" />} label="Organizations" columns={["Name", "Type", "Country"]} rows={rows}
+    render={(o: OrganizationRow) => [o.name, o.type, o.country]}
+    onDelete={(id) => del.mutate(id)}
+    createDialog={{ open, setOpen, form: (
+      <div className="space-y-3">
+        <Input placeholder="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        <Input placeholder="Type" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} />
+        <Input placeholder="Country" value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} />
+      </div>
+    ), submit: () => create.mutate(), disabled: !f.name || create.isPending }} />;
+}
+function VehiclesTab({ caseId }: { caseId: string }) {
+  const qc = useQueryClient();
+  const { data: rows = [] } = useQuery({ queryKey: ["vehicles", caseId], queryFn: () => listVehicles(caseId) });
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ plate: "", make: "", model: "", color: "", year: "", owner: "" });
+  const create = useMutation({
+    mutationFn: () => createVehicle({ case_id: caseId, plate: f.plate, make: f.make || null, model: f.model || null, color: f.color || null, year: f.year ? Number(f.year) : null, owner: f.owner || null }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["vehicles", caseId] }); setOpen(false); setF({ plate: "", make: "", model: "", color: "", year: "", owner: "" }); },
+  });
+  const del = useMutation({ mutationFn: (id: string) => deleteVehicle(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["vehicles", caseId] }) });
+  return <EntityTable icon={<Car className="h-3.5 w-3.5" />} label="Vehicles" columns={["Plate", "Make", "Model", "Color", "Year", "Owner"]} rows={rows}
+    render={(v: VehicleRow) => [v.plate, v.make, v.model, v.color, v.year, v.owner]}
+    onDelete={(id) => del.mutate(id)}
+    createDialog={{ open, setOpen, form: (
+      <div className="grid grid-cols-2 gap-3">
+        <Input placeholder="Plate" value={f.plate} onChange={(e) => setF({ ...f, plate: e.target.value })} />
+        <Input placeholder="Make" value={f.make} onChange={(e) => setF({ ...f, make: e.target.value })} />
+        <Input placeholder="Model" value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} />
+        <Input placeholder="Color" value={f.color} onChange={(e) => setF({ ...f, color: e.target.value })} />
+        <Input placeholder="Year" value={f.year} onChange={(e) => setF({ ...f, year: e.target.value })} />
+        <Input placeholder="Owner" value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })} />
+      </div>
+    ), submit: () => create.mutate(), disabled: !f.plate || create.isPending }} />;
+}
+function LocationsTab({ caseId }: { caseId: string }) {
+  const qc = useQueryClient();
+  const { data: rows = [] } = useQuery({ queryKey: ["locations", caseId], queryFn: () => listLocations(caseId) });
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ name: "", address: "", kind: "", notes: "" });
+  const create = useMutation({
+    mutationFn: () => createLocation({ case_id: caseId, name: f.name, address: f.address || null, kind: f.kind || null, notes: f.notes || null }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["locations", caseId] }); setOpen(false); setF({ name: "", address: "", kind: "", notes: "" }); },
+  });
+  const del = useMutation({ mutationFn: (id: string) => deleteLocation(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["locations", caseId] }) });
+  return <EntityTable icon={<MapPin className="h-3.5 w-3.5" />} label="Locations" columns={["Name", "Address", "Kind"]} rows={rows}
+    render={(l: LocationRow) => [l.name, l.address, l.kind]}
+    onDelete={(id) => del.mutate(id)}
+    createDialog={{ open, setOpen, form: (
+      <div className="space-y-3">
+        <Input placeholder="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        <Input placeholder="Address" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
+        <Input placeholder="Kind (e.g. residence, office)" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} />
+        <Textarea placeholder="Notes" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+      </div>
+    ), submit: () => create.mutate(), disabled: !f.name || create.isPending }} />;
+}
+
+// ---------- Queue ----------
+function QueueTab({ caseId }: { caseId: string }) {
+  const { data: jobs = [] } = useQuery({ queryKey: ["jobs", caseId], queryFn: () => listProcessingJobs(caseId), refetchInterval: 2000 });
+  return (
+    <GlassCard className="overflow-hidden">
+      <SectionHeader label="Processing Queue" count={jobs.length} />
+      {jobs.length === 0 ? <Empty msg="No processing jobs yet. Upload evidence to start the AI pipeline." /> :
+        <table className="w-full text-sm">
+          <thead className="border-b border-border bg-surface-1/60"><tr className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+            <th className="px-4 py-3 text-left">Stage</th><th className="px-4 py-3 text-left">Status</th>
+            <th className="px-4 py-3 text-right">Progress</th><th className="px-4 py-3 text-right">Started</th>
+          </tr></thead>
+          <tbody className="divide-y divide-border">
+            {jobs.map((j) => (
+              <tr key={j.id}>
+                <td className="mono px-4 py-3 text-xs uppercase">{j.stage}</td>
+                <td className="mono px-4 py-3 text-xs text-muted-foreground">{j.status}</td>
+                <td className="px-4 py-3 text-right">
+                  <div className="ml-auto h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
+                    <div className="h-full bg-primary" style={{ width: `${j.progress ?? 0}%` }} />
+                  </div>
+                </td>
+                <td className="mono px-4 py-3 text-right text-xs text-muted-foreground">{j.started_at ? <RelTime iso={j.started_at} /> : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>}
+    </GlassCard>
+  );
+}
+
+// ---------- Reports ----------
+const REPORT_TEMPLATES = [
+  { id: "executive", title: "Executive brief", desc: "High-level summary for stakeholders" },
+  { id: "forensic", title: "Forensic report", desc: "Detailed technical evidence analysis" },
+  { id: "timeline", title: "Timeline narrative", desc: "Chronological event reconstruction" },
+  { id: "risk", title: "Risk assessment", desc: "Threat and exposure scoring" },
+  { id: "handoff", title: "Handoff package", desc: "Complete case export for external counsel" },
+];
+function ReportsTab({ caseId }: { caseId: string }) {
+  const qc = useQueryClient();
+  const { data: reports = [] } = useQuery({ queryKey: ["reports", caseId], queryFn: () => listReports(caseId) });
+  const generate = useMutation({
+    mutationFn: async (t: (typeof REPORT_TEMPLATES)[number]) => {
+      const r = await createReport({ case_id: caseId, template: t.id, title: t.title });
+      await new Promise((res) => setTimeout(res, 1500));
+      await finalizeReport(r.id, 8 + Math.floor(Math.random() * 20));
+      return r;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["reports", caseId] }); toast.success("Report generated"); },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+  return (
+    <div className="space-y-4">
+      <div>
+        <Label>Templates</Label>
+        <div className="mt-2 grid gap-3 md:grid-cols-3">
+          {REPORT_TEMPLATES.map((t) => (
+            <GlassCard key={t.id} className="p-4">
+              <div className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-primary" /><div className="text-sm font-semibold">{t.title}</div></div>
+              <div className="mt-1 text-xs text-muted-foreground">{t.desc}</div>
+              <Button className="mt-3 w-full" size="sm" variant="outline" disabled={generate.isPending} onClick={() => generate.mutate(t)}>
+                {generate.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Sparkles className="mr-1.5 h-3.5 w-3.5" />} Generate
+              </Button>
+            </GlassCard>
+          ))}
+        </div>
+      </div>
+      <GlassCard className="overflow-hidden">
+        <SectionHeader label="Generated" count={reports.length} />
+        {reports.length === 0 ? <Empty msg="No reports yet." /> :
+          <ul className="divide-y divide-border">
+            {reports.map((r) => (
+              <li key={r.id} className="flex items-center justify-between px-5 py-3 text-sm">
+                <div className="flex items-center gap-3">
+                  <FileText className="h-4 w-4 text-muted-foreground" />
+                  <div>
+                    <div className="font-medium">{r.title}</div>
+                    <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{r.template} • {r.status} • {r.pages ?? 0} pages</div>
+                  </div>
+                </div>
+                <RelTime iso={r.created_at} />
+              </li>
+            ))}
+          </ul>}
+      </GlassCard>
+    </div>
+  );
+}
+
+// ---------- AI ----------
+function AiTab({ caseId }: { caseId: string }) {
+  const [summary, setSummary] = useState<string | null>(null);
+  const [risk, setRisk] = useState<any>(null);
+  const summarizeFn = useServerFn(summarizeCase);
+  const riskFn = useServerFn(scoreCaseRisk);
+  const qc = useQueryClient();
+  const sm = useMutation({ mutationFn: () => summarizeFn({ data: { caseId } }), onSuccess: (d) => setSummary(d.summary), onError: (e: any) => toast.error(e?.message ?? "AI failed") });
+  const rm = useMutation({ mutationFn: () => riskFn({ data: { caseId } }), onSuccess: (d) => { setRisk(d); qc.invalidateQueries({ queryKey: ["case", caseId] }); }, onError: (e: any) => toast.error(e?.message ?? "AI failed") });
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <GlassCard className="p-5">
+        <div className="flex items-center justify-between"><Label>Executive brief</Label>
+          <Button size="sm" onClick={() => sm.mutate()} disabled={sm.isPending}>
+            {sm.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Sparkles className="mr-1.5 h-3.5 w-3.5" />} Generate
+          </Button>
+        </div>
+        <div className="mt-3 min-h-[8rem] whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
+          {summary ?? <span className="text-muted-foreground">Run AI to generate a briefing from the case description, evidence, and timeline.</span>}
+        </div>
+      </GlassCard>
+      <GlassCard className="p-5">
+        <div className="flex items-center justify-between"><Label>Risk analysis</Label>
+          <Button size="sm" onClick={() => rm.mutate()} disabled={rm.isPending}>
+            {rm.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <ShieldAlert className="mr-1.5 h-3.5 w-3.5" />} Score
+          </Button>
+        </div>
+        {risk ? (
+          <div className="mt-3 space-y-3 text-sm">
+            <div className="flex items-baseline gap-3">
+              <div className="mono text-4xl font-bold">{risk.score}</div>
+              <div className="mono text-xs uppercase tracking-widest text-muted-foreground">{risk.level}</div>
+            </div>
+            {risk.drivers?.length > 0 && (
+              <div>
+                <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">Drivers</div>
+                <ul className="mt-1 list-disc pl-5 text-xs">{risk.drivers.map((d: string, i: number) => <li key={i}>{d}</li>)}</ul>
+              </div>
+            )}
+            {risk.recommendation && <div className="text-xs text-muted-foreground italic">"{risk.recommendation}"</div>}
+          </div>
+        ) : <div className="mt-3 min-h-[8rem] text-sm text-muted-foreground">Score the case's risk profile using AI analysis.</div>}
+      </GlassCard>
+    </div>
+  );
+}
+
+// ---------- Shared UI ----------
+function Label({ children }: { children: React.ReactNode }) {
+  return <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">{children}</div>;
+}
+function Field({ label, value }: { label: string; value: React.ReactNode }) {
+  return <div><div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{label}</div><div className="mt-0.5 text-sm">{value}</div></div>;
+}
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+  return <div><div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{label}</div><div className="mt-0.5 text-lg font-semibold">{value}</div></div>;
+}
+function Empty({ msg }: { msg: string }) { return <div className="p-10 text-center text-sm text-muted-foreground">{msg}</div>; }
+function SectionHeader({ label, count, action }: { label: string; count?: number; action?: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      <div><Label>{label}</Label>{count !== undefined && <div className="text-sm font-medium">{count} {count === 1 ? "item" : "items"}</div>}</div>
+      {action}
+    </div>
+  );
+}
+
+function EntityTable<T extends { id: string }>({ icon, label, columns, rows, render, onDelete, createDialog }: {
+  icon: React.ReactNode; label: string; columns: string[]; rows: T[];
+  render: (r: T) => (string | number | null | undefined)[];
+  onDelete: (id: string) => void;
+  createDialog: { open: boolean; setOpen: (v: boolean) => void; form: React.ReactNode; submit: () => void; disabled: boolean };
+}) {
+  return (
+    <GlassCard className="overflow-hidden">
+      <SectionHeader label={label} count={rows.length} action={
+        <Dialog open={createDialog.open} onOpenChange={createDialog.setOpen}>
+          <DialogTrigger asChild><Button size="sm">{icon}<span className="ml-1.5">Add</span></Button></DialogTrigger>
+          <DialogContent><DialogHeader><DialogTitle>New {label.slice(0, -1)}</DialogTitle></DialogHeader>
+            {createDialog.form}
+            <DialogFooter><Button disabled={createDialog.disabled} onClick={createDialog.submit}>Create</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+      } />
+      {rows.length === 0 ? <Empty msg={`No ${label.toLowerCase()} yet.`} /> :
+        <table className="w-full text-sm">
+          <thead className="border-b border-border bg-surface-1/60"><tr className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+            {columns.map((c) => <th key={c} className="px-4 py-3 text-left font-medium">{c}</th>)}
+            <th className="px-4 py-3"></th>
+          </tr></thead>
+          <tbody className="divide-y divide-border">
+            {rows.map((r) => {
+              const cells = render(r);
+              return (
+                <tr key={r.id} className="hover:bg-surface-1/60">
+                  {cells.map((v, i) => <td key={i} className="px-4 py-3">{v ?? <span className="text-muted-foreground">—</span>}</td>)}
+                  <td className="px-4 py-3 text-right"><Button size="sm" variant="ghost" onClick={() => onDelete(r.id)}><Trash2 className="h-3.5 w-3.5" /></Button></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>}
+    </GlassCard>
   );
 }
