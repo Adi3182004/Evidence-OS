@@ -286,11 +286,11 @@ function GraphTab({ caseId }: { caseId: string }) {
   const { data: rels = [] } = useQuery({ queryKey: ["rels", caseId], queryFn: () => listRelationships(caseId) });
 
   const nodes: GraphNode[] = [
-    ...people.map((p) => ({ id: p.id, kind: "person" as const, label: p.name, meta: p.role ?? undefined })),
-    ...orgs.map((o) => ({ id: o.id, kind: "organization" as const, label: o.name, meta: o.type ?? undefined })),
-    ...vehicles.map((v) => ({ id: v.id, kind: "vehicle" as const, label: v.plate, meta: [v.make, v.model].filter(Boolean).join(" ") || undefined })),
+    ...people.map((p) => ({ id: p.id, kind: "person" as const, label: p.name })),
+    ...orgs.map((o) => ({ id: o.id, kind: "org" as const, label: o.name })),
+    ...vehicles.map((v) => ({ id: v.id, kind: "vehicle" as const, label: v.plate })),
   ];
-  const edges: GraphEdge[] = rels.map((r) => ({ id: r.id, source: r.source_id, target: r.target_id, label: r.label ?? undefined }));
+  const edges: GraphEdge[] = rels.map((r) => ({ id: r.id, source: r.source_id, target: r.target_id, label: r.label ?? "" }));
 
   return (
     <GlassCard className="overflow-hidden">
