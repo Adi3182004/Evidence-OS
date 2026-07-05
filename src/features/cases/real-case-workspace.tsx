@@ -73,7 +73,8 @@ export function RealCaseWorkspace({ caseId }: { caseId: string }) {
               ["overview", "Overview"], ["evidence", "Evidence"], ["timeline", "Timeline"],
               ["graph", "Graph"], ["tasks", "Tasks"], ["people", "People"],
               ["orgs", "Organizations"], ["vehicles", "Vehicles"], ["locations", "Locations"],
-              ["queue", "Queue"], ["reports", "Reports"], ["ai", "AI"],
+              ["queue", "Queue"], ["reports", "Reports"], ["comments", "Comments"],
+              ["members", "Members"], ["ai", "AI"],
             ].map(([k, l]) => (
               <TabsTrigger key={k} value={k} className="border border-border data-[state=active]:border-primary/60 data-[state=active]:bg-primary/10">{l}</TabsTrigger>
             ))}
@@ -90,7 +91,10 @@ export function RealCaseWorkspace({ caseId }: { caseId: string }) {
           <TabsContent value="locations"><LocationsTab caseId={caseId} /></TabsContent>
           <TabsContent value="queue"><QueueTab caseId={caseId} /></TabsContent>
           <TabsContent value="reports"><ReportsTab caseId={caseId} /></TabsContent>
+          <TabsContent value="comments"><CommentsTab caseId={caseId} /></TabsContent>
+          <TabsContent value="members"><MembersTab caseId={caseId} /></TabsContent>
           <TabsContent value="ai"><AiTab caseId={caseId} /></TabsContent>
+
         </Tabs>
       </div>
     </div>
