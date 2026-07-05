@@ -142,6 +142,8 @@ function EvidenceTab({ caseId }: { caseId: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const summarizeFn = useServerFn(summarizeEvidence);
+  const ocrFn = useServerFn(ocrEvidence);
+  const transcribeFn = useServerFn(transcribeEvidence);
 
   const upload = useMutation({
     mutationFn: async (files: FileList) => { for (const f of Array.from(files)) await uploadEvidence(caseId, f); },
@@ -155,6 +157,16 @@ function EvidenceTab({ caseId }: { caseId: string }) {
     mutationFn: (id: string) => summarizeFn({ data: { evidenceId: id } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("AI summary generated"); },
     onError: (e: any) => toast.error(e?.message ?? "AI failed"),
+  });
+  const ocr = useMutation({
+    mutationFn: (id: string) => ocrFn({ data: { evidenceId: id } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("OCR complete"); },
+    onError: (e: any) => toast.error(e?.message ?? "OCR failed"),
+  });
+  const transcribe = useMutation({
+    mutationFn: (id: string) => transcribeFn({ data: { evidenceId: id } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("Transcription complete"); },
+    onError: (e: any) => toast.error(e?.message ?? "Transcription failed"),
   });
 
   return (
