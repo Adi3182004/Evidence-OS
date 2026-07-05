@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, Upload, Loader2, FileText, Download, Share2, Sparkles,
   ShieldAlert, Plus, Trash2, Users, Building2, Car, MapPin,
-  ListChecks, BookOpen, Activity as ActivityIcon, Clock, Network,
+  BookOpen, MessageSquare, ScanText, Mic, UserPlus, Send,
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -14,12 +14,15 @@ import {
   listOrgs, createOrg, deleteOrg,
   listVehicles, createVehicle, deleteVehicle,
   listLocations, createLocation, deleteLocation,
-  listReports, createReport, finalizeReport,
-  listProcessingJobs, listRelationships,
-  type EvidenceRow, type TaskRow, type PersonRow, type OrganizationRow, type VehicleRow, type LocationRow, type TimelineEventRow, type ReportRow, type ProcessingJobRow,
+  listReports, listProcessingJobs, listRelationships,
+  listComments, createComment, deleteComment,
+  listCaseMembers, removeCaseMember,
+  listCaseInvites, createCaseInvite, revokeCaseInvite,
+  signedReportUrl,
+  type TaskRow, type PersonRow, type OrganizationRow, type VehicleRow, type LocationRow,
 } from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
-import { summarizeCase, scoreCaseRisk, summarizeEvidence } from "@/lib/ai.functions";
+import { summarizeCase, scoreCaseRisk, summarizeEvidence, ocrEvidence, transcribeEvidence, generateReportPdf } from "@/lib/ai.functions";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { Button } from "@/components/ui/button";
