@@ -382,7 +382,7 @@ export const generateReportPdf = createServerFn({ method: "POST" })
       contentType: "application/pdf", upsert: true,
     });
     if (upErr) {
-      await supabase.from("reports").update({ status: "failed" }).eq("id", reportRow.id);
+      await supabase.from("reports").delete().eq("id", reportRow.id);
       throw new Error(`Storage error: ${upErr.message}`);
     }
 
