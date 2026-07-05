@@ -201,6 +201,11 @@ function EvidenceTab({ caseId }: { caseId: string }) {
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2"><FileText className="h-3.5 w-3.5 text-muted-foreground" /><span className="truncate">{e.name}</span></div>
                   {e.ai_summary && <div className="mt-1 max-w-md text-xs text-muted-foreground italic">{e.ai_summary}</div>}
+                  {(e.ocr_text || e.transcript) && (
+                    <div className="mono mt-1 max-w-md truncate text-[10.5px] text-primary/80">
+                      {e.ocr_text ? `OCR: ${String(e.ocr_text).slice(0, 90)}…` : `TRANSCRIPT: ${String(e.transcript).slice(0, 90)}…`}
+                    </div>
+                  )}
                 </td>
                 <td className="mono px-4 py-3 text-[11px] uppercase text-muted-foreground">{e.kind}</td>
                 <td className="mono px-4 py-3 text-right">{bytes(Number(e.size ?? 0))}</td>
@@ -213,6 +218,12 @@ function EvidenceTab({ caseId }: { caseId: string }) {
                 <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={e.created_at} /></td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex justify-end gap-1">
+                    {(e.kind === "image" || e.kind === "pdf" || e.kind === "document") && (
+                      <Button size="sm" variant="ghost" title="Run OCR" disabled={ocr.isPending} onClick={() => ocr.mutate(e.id)}><ScanText className="h-3.5 w-3.5" /></Button>
+                    )}
+                    {(e.kind === "audio" || e.kind === "video") && (
+                      <Button size="sm" variant="ghost" title="Transcribe" disabled={transcribe.isPending} onClick={() => transcribe.mutate(e.id)}><Mic className="h-3.5 w-3.5" /></Button>
+                    )}
                     <Button size="sm" variant="ghost" title="AI summary" disabled={summarize.isPending} onClick={() => summarize.mutate(e.id)}><Sparkles className="h-3.5 w-3.5" /></Button>
                     <DownloadBtn path={e.storage_path} name={e.name} />
                   </div>
