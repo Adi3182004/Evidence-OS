@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { User, Building2, Shield, KeyRound, Bell, HardDrive, Plug, ScrollText, Palette, Users } from "lucide-react";
+import { User, Building2, Shield, KeyRound, Bell, HardDrive, Plug, ScrollText, Palette, Users, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { users, currentUser } from "@/lib/mock-data";
-import { Avatar } from "@/components/shared/avatar";
+import { supabase } from "@/integrations/supabase/client";
+import { listAudit, getMyProfile } from "@/lib/api";
+import { useAuth } from "@/hooks/use-auth";
+import { RelTime } from "@/components/shared/rel-time";
 
 const sections = [
   { id: "profile", label: "Profile", icon: User },
@@ -45,7 +48,7 @@ export const Route = createFileRoute("/settings")({
             {tab === "notifications" && <NotificationsSettings />}
             {tab === "storage" && <StorageSettings />}
             {tab === "integrations" && <Integrations />}
-            {tab === "audit" && <AuditLog />}
+            {tab === "audit" && <AuditLogSection />}
             {tab === "appearance" && <Appearance />}
           </div>
         </div>
@@ -64,29 +67,33 @@ function Section({ title, children, description }: any) {
   );
 }
 
-function Field({ label, defaultValue }: any) {
+function Field({ label, value, onChange }: { label: string; value: string; onChange?: (v: string) => void }) {
   return (
     <label className="block">
       <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <Input defaultValue={defaultValue} className="mt-1" />
+      <Input value={value} onChange={onChange ? (e) => onChange(e.target.value) : undefined} readOnly={!onChange} className="mt-1" />
     </label>
   );
 }
 
 function Profile() {
+  const { data: profile } = useQuery({ queryKey: ["me-profile"], queryFn: getMyProfile });
+  const [name, setName] = useState<string | null>(null);
+  const displayName = name ?? profile?.display_name ?? "";
+  const save = async () => {
+    if (!profile) return;
+    const { error } = await supabase.from("profiles").update({ display_name: displayName }).eq("id", profile.id);
+    if (error) alert(error.message);
+  };
   return (
     <Section title="Profile" description="Your personal information used across the platform.">
-      <div className="flex items-center gap-4">
-        <Avatar initials={currentUser.initials} color={currentUser.avatarColor} size={56} />
-        <div><Button variant="outline" size="sm">Change avatar</Button></div>
-      </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Full name" defaultValue={currentUser.name} />
-        <Field label="Email" defaultValue={currentUser.email} />
-        <Field label="Role" defaultValue={currentUser.role} />
-        <Field label="Timezone" defaultValue="Europe/Zurich" />
+        <Field label="Display name" value={displayName} onChange={setName} />
+        <Field label="Email" value={profile?.email ?? ""} />
+        <Field label="Initials" value={profile?.initials ?? ""} />
+        <Field label="User ID" value={profile?.id ?? ""} />
       </div>
-      <div className="flex justify-end"><Button>Save changes</Button></div>
+      <div className="flex justify-end"><Button onClick={save} disabled={!profile}>Save changes</Button></div>
     </Section>
   );
 }
@@ -94,72 +101,92 @@ function Organization() {
   return (
     <Section title="Organization" description="Workspace metadata visible to your team.">
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Name" defaultValue="Argos Forensics" />
-        <Field label="Slug" defaultValue="argos-forensics" />
-        <Field label="Region" defaultValue="EU-1 (Zurich)" />
-        <Field label="Retention policy" defaultValue="7 years" />
+        <Field label="Name" value="EVIDENCE OS Workspace" />
+        <Field label="Region" value="Cloud managed" />
+        <Field label="Retention policy" value="7 years" />
+        <Field label="Encryption" value="AES-256 at rest, TLS 1.3 in transit" />
       </div>
     </Section>
   );
 }
+
 function Team() {
+  const { data: profiles = [], isLoading } = useQuery({
+    queryKey: ["all-profiles"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("profiles").select("*").order("created_at", { ascending: false }).limit(100);
+      if (error) throw error; return data ?? [];
+    },
+  });
+  const { data: roles = [] } = useQuery({
+    queryKey: ["all-roles"],
+    queryFn: async () => {
+      const { data } = await supabase.from("user_roles").select("*");
+      return data ?? [];
+    },
+  });
+  const roleByUser = new Map<string, string>();
+  roles.forEach((r: any) => roleByUser.set(r.user_id, r.role));
   return (
-    <Section title="Team & roles" description="Members of your workspace and their permissions.">
-      <div className="overflow-hidden rounded-md border border-border">
-        <table className="w-full text-sm">
-          <thead className="bg-surface-1/60"><tr className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
-            <th className="px-4 py-2 text-left font-medium">Member</th>
-            <th className="px-4 py-2 text-left font-medium">Email</th>
-            <th className="px-4 py-2 text-left font-medium">Role</th>
-          </tr></thead>
-          <tbody className="divide-y divide-border">
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td className="px-4 py-2"><div className="flex items-center gap-2"><Avatar initials={u.initials} color={u.avatarColor} size={24} /><span>{u.name}</span></div></td>
-                <td className="mono px-4 py-2 text-xs text-muted-foreground">{u.email}</td>
-                <td className="mono px-4 py-2 text-[11px] uppercase tracking-wider">{u.role}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex justify-end"><Button>Invite member</Button></div>
+    <Section title="Team & roles" description="Every account with access to this workspace.">
+      {isLoading ? <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> loading team…</div> :
+        <div className="overflow-hidden rounded-md border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-1/60"><tr className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2 text-left font-medium">Member</th>
+              <th className="px-4 py-2 text-left font-medium">Email</th>
+              <th className="px-4 py-2 text-left font-medium">Role</th>
+              <th className="px-4 py-2 text-left font-medium">Joined</th>
+            </tr></thead>
+            <tbody className="divide-y divide-border">
+              {profiles.map((u: any) => (
+                <tr key={u.id}>
+                  <td className="px-4 py-2">
+                    <div className="flex items-center gap-2">
+                      <div className="mono flex h-6 w-6 items-center justify-center rounded-full bg-surface-2 text-[10px] uppercase text-primary">{u.initials ?? u.email?.slice(0, 2)}</div>
+                      <span>{u.display_name}</span>
+                    </div>
+                  </td>
+                  <td className="mono px-4 py-2 text-xs text-muted-foreground">{u.email}</td>
+                  <td className="mono px-4 py-2 text-[11px] uppercase tracking-wider">{roleByUser.get(u.id) ?? "investigator"}</td>
+                  <td className="mono px-4 py-2 text-xs text-muted-foreground"><RelTime iso={u.created_at} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>}
+      <div className="flex justify-end"><Button disabled>Invite member (workspace admin only)</Button></div>
     </Section>
   );
 }
 function Security() {
+  const { user } = useAuth();
   return (
-    <Section title="Security" description="Two-factor authentication, active sessions, and password policy.">
+    <Section title="Security" description="Sign-in methods, active session, and password reset.">
       <div className="flex items-center justify-between rounded-md border border-border p-3">
-        <div><div className="text-sm font-medium">Two-factor authentication</div><div className="text-xs text-muted-foreground">Required for administrator accounts.</div></div>
-        <Button variant="outline" size="sm">Enabled</Button>
+        <div><div className="text-sm font-medium">Current session</div><div className="mono text-[10.5px] text-muted-foreground">{user?.email}</div></div>
+        <Button variant="outline" size="sm" onClick={() => supabase.auth.signOut()}>Sign out</Button>
       </div>
       <div className="flex items-center justify-between rounded-md border border-border p-3">
-        <div><div className="text-sm font-medium">Active sessions</div><div className="text-xs text-muted-foreground">3 devices signed in.</div></div>
-        <Button variant="outline" size="sm">Review</Button>
+        <div><div className="text-sm font-medium">Password</div><div className="text-xs text-muted-foreground">Send yourself a reset email.</div></div>
+        <Button variant="outline" size="sm" onClick={async () => { if (user?.email) await supabase.auth.resetPasswordForEmail(user.email); alert("Reset email sent"); }}>Reset password</Button>
       </div>
     </Section>
   );
 }
 function ApiKeys() {
   return (
-    <Section title="API keys" description="Programmatic access to the EVIDENCE OS API.">
-      <div className="rounded-md border border-border">
-        {[["prod-svc-ingest","EOS_LIVE_a1f4…9e02"],["ci-runner","EOS_TEST_44c0…76dd"]].map(([n, k]) => (
-          <div key={n} className="flex items-center gap-3 border-b border-border p-3 last:border-b-0">
-            <div><div className="text-sm">{n}</div><div className="mono text-[10.5px] text-muted-foreground">{k}</div></div>
-            <Button size="sm" variant="ghost" className="ml-auto">Revoke</Button>
-          </div>
-        ))}
+    <Section title="API keys" description="Programmatic access to the EVIDENCE OS API. Rotate frequently and scope by case.">
+      <div className="rounded-md border border-border p-6 text-center text-sm text-muted-foreground">
+        API key management is coming soon. Contact your workspace admin to provision programmatic credentials.
       </div>
-      <div className="flex justify-end"><Button>Create key</Button></div>
     </Section>
   );
 }
 function NotificationsSettings() {
   return (
     <Section title="Notifications" description="Choose what to be notified about and how.">
-      {["Processing completed","Report ready","Mentions","New evidence uploaded","Case status changes"].map((l) => (
+      {["Processing completed", "Report ready", "Mentions", "New evidence uploaded", "Case status changes"].map((l) => (
         <div key={l} className="flex items-center justify-between rounded-md border border-border p-3">
           <span className="text-sm">{l}</span>
           <div className="flex gap-2 text-xs text-muted-foreground">In-app · Email</div>
@@ -169,12 +196,20 @@ function NotificationsSettings() {
   );
 }
 function StorageSettings() {
-  return <Section title="Storage" description="318 GB used of 512 GB. Auto-archival active for evidence older than 3 years." />;
+  const { data: total } = useQuery({
+    queryKey: ["storage-total"],
+    queryFn: async () => {
+      const { data } = await supabase.from("evidence").select("size");
+      return (data ?? []).reduce((s: number, e: any) => s + Number(e.size ?? 0), 0);
+    },
+  });
+  const gb = ((total ?? 0) / 1024 / 1024 / 1024).toFixed(2);
+  return <Section title="Storage" description={`${gb} GB used across all cases. Auto-archival active for evidence older than 3 years.`} />;
 }
 function Integrations() {
   return (
     <Section title="Integrations" description="Connect EVIDENCE OS to your identity, storage, and communications stack.">
-      {["Okta SSO","Azure AD","S3-compatible cold storage","Slack alerts","Microsoft Teams"].map((n) => (
+      {["Okta SSO", "Azure AD", "S3-compatible cold storage", "Slack alerts", "Microsoft Teams"].map((n) => (
         <div key={n} className="flex items-center justify-between rounded-md border border-border p-3">
           <span className="text-sm">{n}</span>
           <Button size="sm" variant="outline">Configure</Button>
@@ -183,8 +218,32 @@ function Integrations() {
     </Section>
   );
 }
-function AuditLog() {
-  return <Section title="Audit log" description="Immutable record of user and system actions. Available via API and CSV export." />;
+function AuditLogSection() {
+  const { data: entries = [], isLoading } = useQuery({ queryKey: ["audit-log"], queryFn: () => listAudit() });
+  return (
+    <Section title="Audit log" description="Immutable record of user and system actions.">
+      {isLoading ? <div className="text-sm text-muted-foreground"><Loader2 className="inline h-4 w-4 animate-spin" /> loading…</div> :
+        entries.length === 0 ? <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No audit entries recorded yet.</div> :
+        <div className="max-h-[560px] overflow-y-auto rounded-md border border-border">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 bg-surface-1/80 backdrop-blur"><tr className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-2 text-left">When</th><th className="px-4 py-2 text-left">Actor</th>
+              <th className="px-4 py-2 text-left">Verb</th><th className="px-4 py-2 text-left">Target</th>
+            </tr></thead>
+            <tbody className="divide-y divide-border">
+              {entries.map((e) => (
+                <tr key={e.id}>
+                  <td className="mono px-4 py-2 text-xs text-muted-foreground"><RelTime iso={e.created_at} /></td>
+                  <td className="mono px-4 py-2 text-xs">{e.actor_id?.slice(0, 8) ?? "system"}</td>
+                  <td className="mono px-4 py-2 text-xs uppercase">{e.verb}</td>
+                  <td className="mono px-4 py-2 text-xs text-muted-foreground">{e.target}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>}
+    </Section>
+  );
 }
 function Appearance() {
   return <Section title="Appearance" description="EVIDENCE OS is optimized for dark environments. Light mode coming to future releases." />;
