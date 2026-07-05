@@ -261,3 +261,99 @@ export async function getMyProfile(): Promise<ProfileRow | null> {
   const { data } = await supabase.from("profiles").select("*").eq("id", uid).maybeSingle();
   return data;
 }
+
+// ---------- Comments ----------
+export async function listComments(caseId: string, evidenceId?: string | null) {
+  let q = supabase.from("comments").select("*").eq("case_id", caseId).order("created_at", { ascending: true });
+  if (evidenceId) q = q.eq("evidence_id", evidenceId);
+  const { data, error } = await q;
+  if (error) throw error; return data ?? [];
+}
+export async function createComment(input: { case_id: string; body: string; evidence_id?: string | null; parent_id?: string | null }) {
+  const { data: userRes } = await supabase.auth.getUser();
+  const uid = userRes.user?.id;
+  if (!uid) throw new Error("Not signed in");
+  const { data, error } = await supabase.from("comments").insert({ ...input, author_id: uid }).select().single();
+  if (error) throw error; return data;
+}
+export async function deleteComment(id: string) {
+  const { error } = await supabase.from("comments").delete().eq("id", id);
+  if (error) throw error;
+}
+
+// ---------- Case members ----------
+export async function listCaseMembers(caseId: string) {
+  const { data, error } = await supabase.from("case_members").select("*").eq("case_id", caseId);
+  if (error) throw error; return data ?? [];
+}
+export async function removeCaseMember(caseId: string, userId: string) {
+  const { error } = await supabase.from("case_members").delete().eq("case_id", caseId).eq("user_id", userId);
+  if (error) throw error;
+}
+export async function updateCaseMemberRole(caseId: string, userId: string, role: string) {
+  const { error } = await supabase.from("case_members").update({ role }).eq("case_id", caseId).eq("user_id", userId);
+  if (error) throw error;
+}
+
+// ---------- Case invites ----------
+export async function listCaseInvites(caseId: string) {
+  const { data, error } = await supabase.from("case_invites").select("*").eq("case_id", caseId).order("created_at", { ascending: false });
+  if (error) throw error; return data ?? [];
+}
+export async function createCaseInvite(input: { case_id: string; email: string; role?: string }) {
+  const { data: userRes } = await supabase.auth.getUser();
+  const uid = userRes.user?.id;
+  if (!uid) throw new Error("Not signed in");
+  const { data, error } = await supabase.from("case_invites").insert({
+    case_id: input.case_id, email: input.email.toLowerCase(), role: input.role ?? "investigator", invited_by: uid,
+  }).select().single();
+  if (error) throw error; return data;
+}
+export async function revokeCaseInvite(id: string) {
+  const { error } = await supabase.from("case_invites").delete().eq("id", id);
+  if (error) throw error;
+}
+
+// ---------- Saved views ----------
+export async function listSavedViews(kind?: string) {
+  let q = supabase.from("saved_views").select("*").order("updated_at", { ascending: false });
+  if (kind) q = q.eq("kind", kind);
+  const { data, error } = await q;
+  if (error) throw error; return data ?? [];
+}
+export async function createSavedView(input: { name: string; kind: string; query: any }) {
+  const { data: userRes } = await supabase.auth.getUser();
+  const uid = userRes.user?.id;
+  if (!uid) throw new Error("Not signed in");
+  const { data, error } = await supabase.from("saved_views").insert({ ...input, user_id: uid }).select().single();
+  if (error) throw error; return data;
+}
+export async function deleteSavedView(id: string) {
+  const { error } = await supabase.from("saved_views").delete().eq("id", id);
+  if (error) throw error;
+}
+
+// ---------- Report file signed URL ----------
+export async function signedReportUrl(path: string, ttl = 300) {
+  const { data, error } = await supabase.storage.from("reports").createSignedUrl(path, ttl);
+  if (error) throw error;
+  return data.signedUrl;
+}
+
+// ---------- Global search ----------
+export async function globalSearch(term: string) {
+  const q = term.trim();
+  if (!q) return { cases: [], evidence: [], people: [], vehicles: [], orgs: [] };
+  const like = `%${q}%`;
+  const [cases, evidence, people, vehicles, orgs] = await Promise.all([
+    supabase.from("cases").select("id,code,title,priority,status").or(`title.ilike.${like},code.ilike.${like},description.ilike.${like}`).limit(20),
+    supabase.from("evidence").select("id,case_id,name,kind,hash,ai_summary").or(`name.ilike.${like},ai_summary.ilike.${like},ocr_text.ilike.${like},transcript.ilike.${like}`).limit(20),
+    supabase.from("people").select("id,case_id,name,role,organization").or(`name.ilike.${like},role.ilike.${like},organization.ilike.${like}`).limit(20),
+    supabase.from("vehicles").select("id,case_id,plate,make,model,owner").or(`plate.ilike.${like},owner.ilike.${like},make.ilike.${like}`).limit(20),
+    supabase.from("organizations").select("id,case_id,name,type,country").or(`name.ilike.${like},type.ilike.${like}`).limit(20),
+  ]);
+  return {
+    cases: cases.data ?? [], evidence: evidence.data ?? [], people: people.data ?? [],
+    vehicles: vehicles.data ?? [], orgs: orgs.data ?? [],
+  };
+}
