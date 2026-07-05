@@ -15,6 +15,10 @@ export type RelationshipRow = Database["public"]["Tables"]["relationships"]["Row
 export type ReportRow = Database["public"]["Tables"]["reports"]["Row"];
 export type ProcessingJobRow = Database["public"]["Tables"]["processing_jobs"]["Row"];
 export type AuditRow = Database["public"]["Tables"]["audit_log"]["Row"];
+export type CommentRow = Database["public"]["Tables"]["comments"]["Row"];
+export type SavedViewRow = Database["public"]["Tables"]["saved_views"]["Row"];
+export type CaseInviteRow = Database["public"]["Tables"]["case_invites"]["Row"];
+export type CaseMemberRow = Database["public"]["Tables"]["case_members"]["Row"];
 
 // ---------- Cases ----------
 export async function listCases() {
