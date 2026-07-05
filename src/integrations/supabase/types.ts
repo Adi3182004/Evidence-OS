@@ -245,12 +245,14 @@ export type Database = {
           kind: Database["public"]["Enums"]["file_kind"]
           labels: string[]
           name: string
+          ocr_text: string | null
           processing: Database["public"]["Enums"]["processing_stage"]
           progress: number
           size: number
           status: Database["public"]["Enums"]["evidence_status"]
           storage_path: string | null
           tags: string[]
+          transcript: string | null
           updated_at: string
           uploaded_by: string | null
           version: number
@@ -265,12 +267,14 @@ export type Database = {
           kind?: Database["public"]["Enums"]["file_kind"]
           labels?: string[]
           name: string
+          ocr_text?: string | null
           processing?: Database["public"]["Enums"]["processing_stage"]
           progress?: number
           size?: number
           status?: Database["public"]["Enums"]["evidence_status"]
           storage_path?: string | null
           tags?: string[]
+          transcript?: string | null
           updated_at?: string
           uploaded_by?: string | null
           version?: number
@@ -285,12 +289,14 @@ export type Database = {
           kind?: Database["public"]["Enums"]["file_kind"]
           labels?: string[]
           name?: string
+          ocr_text?: string | null
           processing?: Database["public"]["Enums"]["processing_stage"]
           progress?: number
           size?: number
           status?: Database["public"]["Enums"]["evidence_status"]
           storage_path?: string | null
           tags?: string[]
+          transcript?: string | null
           updated_at?: string
           uploaded_by?: string | null
           version?: number
@@ -632,6 +638,8 @@ export type Database = {
           id: string
           pages: number | null
           status: Database["public"]["Enums"]["report_status"]
+          storage_path: string | null
+          summary: string | null
           template: string
           title: string
         }
@@ -642,6 +650,8 @@ export type Database = {
           id?: string
           pages?: number | null
           status?: Database["public"]["Enums"]["report_status"]
+          storage_path?: string | null
+          summary?: string | null
           template: string
           title: string
         }
@@ -652,6 +662,8 @@ export type Database = {
           id?: string
           pages?: number | null
           status?: Database["public"]["Enums"]["report_status"]
+          storage_path?: string | null
+          summary?: string | null
           template?: string
           title?: string
         }
