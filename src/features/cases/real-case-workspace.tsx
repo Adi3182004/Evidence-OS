@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, Upload, Loader2, FileText, Download, Share2, Sparkles,
   ShieldAlert, Plus, Trash2, Users, Building2, Car, MapPin,
-  ListChecks, BookOpen, Activity as ActivityIcon, Clock, Network,
+  BookOpen, MessageSquare, ScanText, Mic, UserPlus, Send,
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -14,12 +14,15 @@ import {
   listOrgs, createOrg, deleteOrg,
   listVehicles, createVehicle, deleteVehicle,
   listLocations, createLocation, deleteLocation,
-  listReports, createReport, finalizeReport,
-  listProcessingJobs, listRelationships,
-  type EvidenceRow, type TaskRow, type PersonRow, type OrganizationRow, type VehicleRow, type LocationRow, type TimelineEventRow, type ReportRow, type ProcessingJobRow,
+  listReports, listProcessingJobs, listRelationships,
+  listComments, createComment, deleteComment,
+  listCaseMembers, removeCaseMember,
+  listCaseInvites, createCaseInvite, revokeCaseInvite,
+  signedReportUrl,
+  type TaskRow, type PersonRow, type OrganizationRow, type VehicleRow, type LocationRow,
 } from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
-import { summarizeCase, scoreCaseRisk, summarizeEvidence } from "@/lib/ai.functions";
+import { summarizeCase, scoreCaseRisk, summarizeEvidence, ocrEvidence, transcribeEvidence, generateReportPdf } from "@/lib/ai.functions";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { Button } from "@/components/ui/button";
@@ -70,7 +73,8 @@ export function RealCaseWorkspace({ caseId }: { caseId: string }) {
               ["overview", "Overview"], ["evidence", "Evidence"], ["timeline", "Timeline"],
               ["graph", "Graph"], ["tasks", "Tasks"], ["people", "People"],
               ["orgs", "Organizations"], ["vehicles", "Vehicles"], ["locations", "Locations"],
-              ["queue", "Queue"], ["reports", "Reports"], ["ai", "AI"],
+              ["queue", "Queue"], ["reports", "Reports"], ["comments", "Comments"],
+              ["members", "Members"], ["ai", "AI"],
             ].map(([k, l]) => (
               <TabsTrigger key={k} value={k} className="border border-border data-[state=active]:border-primary/60 data-[state=active]:bg-primary/10">{l}</TabsTrigger>
             ))}
@@ -87,7 +91,10 @@ export function RealCaseWorkspace({ caseId }: { caseId: string }) {
           <TabsContent value="locations"><LocationsTab caseId={caseId} /></TabsContent>
           <TabsContent value="queue"><QueueTab caseId={caseId} /></TabsContent>
           <TabsContent value="reports"><ReportsTab caseId={caseId} /></TabsContent>
+          <TabsContent value="comments"><CommentsTab caseId={caseId} /></TabsContent>
+          <TabsContent value="members"><MembersTab caseId={caseId} /></TabsContent>
           <TabsContent value="ai"><AiTab caseId={caseId} /></TabsContent>
+
         </Tabs>
       </div>
     </div>
@@ -135,6 +142,8 @@ function EvidenceTab({ caseId }: { caseId: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const summarizeFn = useServerFn(summarizeEvidence);
+  const ocrFn = useServerFn(ocrEvidence);
+  const transcribeFn = useServerFn(transcribeEvidence);
 
   const upload = useMutation({
     mutationFn: async (files: FileList) => { for (const f of Array.from(files)) await uploadEvidence(caseId, f); },
@@ -148,6 +157,16 @@ function EvidenceTab({ caseId }: { caseId: string }) {
     mutationFn: (id: string) => summarizeFn({ data: { evidenceId: id } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("AI summary generated"); },
     onError: (e: any) => toast.error(e?.message ?? "AI failed"),
+  });
+  const ocr = useMutation({
+    mutationFn: (id: string) => ocrFn({ data: { evidenceId: id } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("OCR complete"); },
+    onError: (e: any) => toast.error(e?.message ?? "OCR failed"),
+  });
+  const transcribe = useMutation({
+    mutationFn: (id: string) => transcribeFn({ data: { evidenceId: id } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("Transcription complete"); },
+    onError: (e: any) => toast.error(e?.message ?? "Transcription failed"),
   });
 
   return (
@@ -182,6 +201,11 @@ function EvidenceTab({ caseId }: { caseId: string }) {
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2"><FileText className="h-3.5 w-3.5 text-muted-foreground" /><span className="truncate">{e.name}</span></div>
                   {e.ai_summary && <div className="mt-1 max-w-md text-xs text-muted-foreground italic">{e.ai_summary}</div>}
+                  {(e.ocr_text || e.transcript) && (
+                    <div className="mono mt-1 max-w-md truncate text-[10.5px] text-primary/80">
+                      {e.ocr_text ? `OCR: ${String(e.ocr_text).slice(0, 90)}…` : `TRANSCRIPT: ${String(e.transcript).slice(0, 90)}…`}
+                    </div>
+                  )}
                 </td>
                 <td className="mono px-4 py-3 text-[11px] uppercase text-muted-foreground">{e.kind}</td>
                 <td className="mono px-4 py-3 text-right">{bytes(Number(e.size ?? 0))}</td>
@@ -194,6 +218,12 @@ function EvidenceTab({ caseId }: { caseId: string }) {
                 <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={e.created_at} /></td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex justify-end gap-1">
+                    {(e.kind === "image" || e.kind === "pdf" || e.kind === "document") && (
+                      <Button size="sm" variant="ghost" title="Run OCR" disabled={ocr.isPending} onClick={() => ocr.mutate(e.id)}><ScanText className="h-3.5 w-3.5" /></Button>
+                    )}
+                    {(e.kind === "audio" || e.kind === "video") && (
+                      <Button size="sm" variant="ghost" title="Transcribe" disabled={transcribe.isPending} onClick={() => transcribe.mutate(e.id)}><Mic className="h-3.5 w-3.5" /></Button>
+                    )}
                     <Button size="sm" variant="ghost" title="AI summary" disabled={summarize.isPending} onClick={() => summarize.mutate(e.id)}><Sparkles className="h-3.5 w-3.5" /></Button>
                     <DownloadBtn path={e.storage_path} name={e.name} />
                   </div>
@@ -492,25 +522,27 @@ function QueueTab({ caseId }: { caseId: string }) {
 
 // ---------- Reports ----------
 const REPORT_TEMPLATES = [
-  { id: "executive", title: "Executive brief", desc: "High-level summary for stakeholders" },
-  { id: "forensic", title: "Forensic report", desc: "Detailed technical evidence analysis" },
-  { id: "timeline", title: "Timeline narrative", desc: "Chronological event reconstruction" },
-  { id: "risk", title: "Risk assessment", desc: "Threat and exposure scoring" },
-  { id: "handoff", title: "Handoff package", desc: "Complete case export for external counsel" },
+  { id: "executive" as const, title: "Executive brief", desc: "High-level summary for stakeholders" },
+  { id: "forensic" as const, title: "Forensic report", desc: "Detailed technical evidence analysis" },
+  { id: "timeline" as const, title: "Timeline narrative", desc: "Chronological event reconstruction" },
+  { id: "risk" as const, title: "Risk assessment", desc: "Threat and exposure scoring" },
+  { id: "handoff" as const, title: "Handoff package", desc: "Complete case export for external counsel" },
 ];
 function ReportsTab({ caseId }: { caseId: string }) {
   const qc = useQueryClient();
-  const { data: reports = [] } = useQuery({ queryKey: ["reports", caseId], queryFn: () => listReports(caseId) });
+  const { data: reports = [] } = useQuery({ queryKey: ["reports", caseId], queryFn: () => listReports(caseId), refetchInterval: 3000 });
+  const genFn = useServerFn(generateReportPdf);
   const generate = useMutation({
-    mutationFn: async (t: (typeof REPORT_TEMPLATES)[number]) => {
-      const r = await createReport({ case_id: caseId, template: t.id, title: t.title });
-      await new Promise((res) => setTimeout(res, 1500));
-      await finalizeReport(r.id, 8 + Math.floor(Math.random() * 20));
-      return r;
-    },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["reports", caseId] }); toast.success("Report generated"); },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    mutationFn: (t: (typeof REPORT_TEMPLATES)[number]) => genFn({ data: { caseId, template: t.id, title: t.title } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["reports", caseId] }); toast.success("PDF report generated"); },
+    onError: (e: any) => toast.error(e?.message ?? "Report generation failed"),
   });
+  const download = async (path: string, title: string) => {
+    try {
+      const url = await signedReportUrl(path);
+      const a = document.createElement("a"); a.href = url; a.download = `${title}.pdf`; a.target = "_blank"; a.click();
+    } catch (e: any) { toast.error(e?.message ?? "Could not sign URL"); }
+  };
   return (
     <div className="space-y-4">
       <div>
@@ -521,7 +553,7 @@ function ReportsTab({ caseId }: { caseId: string }) {
               <div className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-primary" /><div className="text-sm font-semibold">{t.title}</div></div>
               <div className="mt-1 text-xs text-muted-foreground">{t.desc}</div>
               <Button className="mt-3 w-full" size="sm" variant="outline" disabled={generate.isPending} onClick={() => generate.mutate(t)}>
-                {generate.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Sparkles className="mr-1.5 h-3.5 w-3.5" />} Generate
+                {generate.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Sparkles className="mr-1.5 h-3.5 w-3.5" />} Generate PDF
               </Button>
             </GlassCard>
           ))}
@@ -533,14 +565,23 @@ function ReportsTab({ caseId }: { caseId: string }) {
           <ul className="divide-y divide-border">
             {reports.map((r) => (
               <li key={r.id} className="flex items-center justify-between px-5 py-3 text-sm">
-                <div className="flex items-center gap-3">
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <div className="font-medium">{r.title}</div>
+                <div className="flex items-center gap-3 min-w-0">
+                  <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-medium truncate">{r.title}</div>
                     <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{r.template} • {r.status} • {r.pages ?? 0} pages</div>
+                    {r.summary && <div className="mt-1 max-w-2xl text-xs text-muted-foreground italic line-clamp-2">{r.summary}</div>}
                   </div>
                 </div>
-                <RelTime iso={r.created_at} />
+                <div className="flex items-center gap-2">
+                  <RelTime iso={r.created_at} />
+                  {r.status === "ready" && (r as any).storage_path && (
+                    <Button size="sm" variant="outline" onClick={() => download((r as any).storage_path, r.title)}>
+                      <Download className="mr-1.5 h-3.5 w-3.5" /> PDF
+                    </Button>
+                  )}
+                  {r.status === "generating" && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
+                </div>
               </li>
             ))}
           </ul>}
@@ -548,6 +589,130 @@ function ReportsTab({ caseId }: { caseId: string }) {
     </div>
   );
 }
+
+// ---------- Comments (case-level thread) ----------
+function CommentsTab({ caseId }: { caseId: string }) {
+  const qc = useQueryClient();
+  const { data: rows = [] } = useQuery({ queryKey: ["comments", caseId], queryFn: () => listComments(caseId) });
+  const [body, setBody] = useState("");
+  const add = useMutation({
+    mutationFn: () => createComment({ case_id: caseId, body }),
+    onSuccess: () => { setBody(""); qc.invalidateQueries({ queryKey: ["comments", caseId] }); },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+  const del = useMutation({ mutationFn: (id: string) => deleteComment(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["comments", caseId] }) });
+
+  // realtime
+  useEffect(() => {
+    const ch = supabase.channel(`comments:${caseId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "comments", filter: `case_id=eq.${caseId}` },
+        () => qc.invalidateQueries({ queryKey: ["comments", caseId] }))
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [caseId, qc]);
+
+  return (
+    <GlassCard className="overflow-hidden">
+      <SectionHeader label="Case discussion" count={rows.length} />
+      <div className="max-h-[520px] overflow-y-auto divide-y divide-border">
+        {rows.length === 0 ? <Empty msg="Start the conversation. Comments update live for every case member." /> :
+          rows.map((c) => (
+            <div key={c.id} className="flex gap-3 px-5 py-3">
+              <div className="mono mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[10px] uppercase tracking-wider text-primary">
+                {c.author_id.slice(0, 2)}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="mono">{c.author_id.slice(0, 8)}</span> · <RelTime iso={c.created_at} />
+                </div>
+                <div className="mt-1 whitespace-pre-wrap text-sm text-foreground/90">{c.body}</div>
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => del.mutate(c.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+            </div>
+          ))}
+      </div>
+      <div className="border-t border-border p-3">
+        <div className="flex items-end gap-2">
+          <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} placeholder="Add a note, hypothesis, or question…" className="flex-1" />
+          <Button disabled={!body.trim() || add.isPending} onClick={() => add.mutate()}>
+            {add.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+          </Button>
+        </div>
+      </div>
+    </GlassCard>
+  );
+}
+
+// ---------- Members & invites ----------
+function MembersTab({ caseId }: { caseId: string }) {
+  const qc = useQueryClient();
+  const { data: members = [] } = useQuery({ queryKey: ["members", caseId], queryFn: () => listCaseMembers(caseId) });
+  const { data: invites = [] } = useQuery({ queryKey: ["invites", caseId], queryFn: () => listCaseInvites(caseId) });
+  const [email, setEmail] = useState(""); const [role, setRole] = useState("investigator");
+  const invite = useMutation({
+    mutationFn: () => createCaseInvite({ case_id: caseId, email, role }),
+    onSuccess: () => { setEmail(""); qc.invalidateQueries({ queryKey: ["invites", caseId] }); toast.success("Invitation created"); },
+    onError: (e: any) => toast.error(e?.message ?? "Only case owners can invite"),
+  });
+  const remove = useMutation({ mutationFn: (uid: string) => removeCaseMember(caseId, uid), onSuccess: () => qc.invalidateQueries({ queryKey: ["members", caseId] }) });
+  const revoke = useMutation({ mutationFn: (id: string) => revokeCaseInvite(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["invites", caseId] }) });
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <GlassCard className="overflow-hidden">
+        <SectionHeader label="Members" count={members.length} />
+        <ul className="divide-y divide-border">
+          {members.map((m) => (
+            <li key={m.user_id} className="flex items-center justify-between px-5 py-3 text-sm">
+              <div className="flex items-center gap-3">
+                <div className="mono flex h-8 w-8 items-center justify-center rounded-full bg-surface-2 text-[10px] uppercase text-primary">{m.user_id.slice(0, 2)}</div>
+                <div>
+                  <div className="mono text-xs">{m.user_id.slice(0, 12)}…</div>
+                  <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{m.role}</div>
+                </div>
+              </div>
+              <Button size="sm" variant="ghost" disabled={m.role === "owner"} onClick={() => remove.mutate(m.user_id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+            </li>
+          ))}
+          {members.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">You are the sole member.</li>}
+        </ul>
+      </GlassCard>
+
+      <GlassCard className="overflow-hidden">
+        <SectionHeader label="Pending invites" count={invites.length} action={
+          <Dialog>
+            <DialogTrigger asChild><Button size="sm"><UserPlus className="mr-1.5 h-3.5 w-3.5" /> Invite</Button></DialogTrigger>
+            <DialogContent><DialogHeader><DialogTitle>Invite to case</DialogTitle></DialogHeader>
+              <div className="space-y-3">
+                <Input placeholder="teammate@company.com" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Select value={role} onValueChange={setRole}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{["viewer", "investigator", "analyst", "owner"].map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <DialogFooter><Button disabled={!email.includes("@") || invite.isPending} onClick={() => invite.mutate()}>Send invite</Button></DialogFooter>
+            </DialogContent>
+          </Dialog>
+        } />
+        <ul className="divide-y divide-border">
+          {invites.map((i) => (
+            <li key={i.id} className="flex items-center justify-between px-5 py-3 text-sm">
+              <div>
+                <div className="font-medium">{i.email}</div>
+                <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+                  {i.role} · {i.accepted_at ? "accepted" : "pending"} · <RelTime iso={i.created_at} />
+                </div>
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => revoke.mutate(i.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+            </li>
+          ))}
+          {invites.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">No pending invites.</li>}
+        </ul>
+      </GlassCard>
+    </div>
+  );
+}
+
 
 // ---------- AI ----------
 function AiTab({ caseId }: { caseId: string }) {

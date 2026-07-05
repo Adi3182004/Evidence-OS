@@ -52,6 +52,47 @@ export type Database = {
           },
         ]
       }
+      case_invites: {
+        Row: {
+          accepted_at: string | null
+          case_id: string
+          created_at: string
+          email: string
+          id: string
+          invited_by: string
+          role: string
+          token: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          case_id: string
+          created_at?: string
+          email: string
+          id?: string
+          invited_by: string
+          role?: string
+          token?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          case_id?: string
+          created_at?: string
+          email?: string
+          id?: string
+          invited_by?: string
+          role?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "case_invites_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       case_members: {
         Row: {
           added_at: string
@@ -138,6 +179,61 @@ export type Database = {
         }
         Relationships: []
       }
+      comments: {
+        Row: {
+          author_id: string
+          body: string
+          case_id: string
+          created_at: string
+          evidence_id: string | null
+          id: string
+          parent_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          case_id: string
+          created_at?: string
+          evidence_id?: string | null
+          id?: string
+          parent_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          case_id?: string
+          created_at?: string
+          evidence_id?: string | null
+          id?: string
+          parent_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comments_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_evidence_id_fkey"
+            columns: ["evidence_id"]
+            isOneToOne: false
+            referencedRelation: "evidence"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       evidence: {
         Row: {
           ai_summary: string | null
@@ -149,12 +245,14 @@ export type Database = {
           kind: Database["public"]["Enums"]["file_kind"]
           labels: string[]
           name: string
+          ocr_text: string | null
           processing: Database["public"]["Enums"]["processing_stage"]
           progress: number
           size: number
           status: Database["public"]["Enums"]["evidence_status"]
           storage_path: string | null
           tags: string[]
+          transcript: string | null
           updated_at: string
           uploaded_by: string | null
           version: number
@@ -169,12 +267,14 @@ export type Database = {
           kind?: Database["public"]["Enums"]["file_kind"]
           labels?: string[]
           name: string
+          ocr_text?: string | null
           processing?: Database["public"]["Enums"]["processing_stage"]
           progress?: number
           size?: number
           status?: Database["public"]["Enums"]["evidence_status"]
           storage_path?: string | null
           tags?: string[]
+          transcript?: string | null
           updated_at?: string
           uploaded_by?: string | null
           version?: number
@@ -189,12 +289,14 @@ export type Database = {
           kind?: Database["public"]["Enums"]["file_kind"]
           labels?: string[]
           name?: string
+          ocr_text?: string | null
           processing?: Database["public"]["Enums"]["processing_stage"]
           progress?: number
           size?: number
           status?: Database["public"]["Enums"]["evidence_status"]
           storage_path?: string | null
           tags?: string[]
+          transcript?: string | null
           updated_at?: string
           uploaded_by?: string | null
           version?: number
@@ -536,6 +638,8 @@ export type Database = {
           id: string
           pages: number | null
           status: Database["public"]["Enums"]["report_status"]
+          storage_path: string | null
+          summary: string | null
           template: string
           title: string
         }
@@ -546,6 +650,8 @@ export type Database = {
           id?: string
           pages?: number | null
           status?: Database["public"]["Enums"]["report_status"]
+          storage_path?: string | null
+          summary?: string | null
           template: string
           title: string
         }
@@ -556,6 +662,8 @@ export type Database = {
           id?: string
           pages?: number | null
           status?: Database["public"]["Enums"]["report_status"]
+          storage_path?: string | null
+          summary?: string | null
           template?: string
           title?: string
         }
@@ -568,6 +676,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      saved_views: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          query: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          name: string
+          query?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          query?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       tasks: {
         Row: {
