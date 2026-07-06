@@ -14,6 +14,69 @@ export type Database = {
   }
   public: {
     Tables: {
+      annotations: {
+        Row: {
+          author_id: string
+          body: string | null
+          case_id: string
+          color: string | null
+          created_at: string
+          evidence_id: string
+          id: string
+          kind: string
+          label: string | null
+          page: number | null
+          region: Json | null
+          timestamp_ms: number | null
+          updated_at: string
+        }
+        Insert: {
+          author_id: string
+          body?: string | null
+          case_id: string
+          color?: string | null
+          created_at?: string
+          evidence_id: string
+          id?: string
+          kind?: string
+          label?: string | null
+          page?: number | null
+          region?: Json | null
+          timestamp_ms?: number | null
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string | null
+          case_id?: string
+          color?: string | null
+          created_at?: string
+          evidence_id?: string
+          id?: string
+          kind?: string
+          label?: string | null
+          page?: number | null
+          region?: Json | null
+          timestamp_ms?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "annotations_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "annotations_evidence_id_fkey"
+            columns: ["evidence_id"]
+            isOneToOne: false
+            referencedRelation: "evidence"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           actor_id: string | null
