@@ -142,6 +142,7 @@ function EvidenceTab({ caseId }: { caseId: string }) {
   const { data: evidence = [] } = useQuery({ queryKey: ["evidence", caseId], queryFn: () => listEvidence(caseId) });
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [viewer, setViewer] = useState<any | null>(null);
   const summarizeFn = useServerFn(summarizeEvidence);
   const ocrFn = useServerFn(ocrEvidence);
   const transcribeFn = useServerFn(transcribeEvidence);
