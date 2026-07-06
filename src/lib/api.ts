@@ -19,6 +19,39 @@ export type CommentRow = Database["public"]["Tables"]["comments"]["Row"];
 export type SavedViewRow = Database["public"]["Tables"]["saved_views"]["Row"];
 export type CaseInviteRow = Database["public"]["Tables"]["case_invites"]["Row"];
 export type CaseMemberRow = Database["public"]["Tables"]["case_members"]["Row"];
+export type AnnotationRow = Database["public"]["Tables"]["annotations"]["Row"];
+
+// ---------- Annotations ----------
+export async function listAnnotations(evidenceId: string) {
+  const { data, error } = await supabase.from("annotations").select("*").eq("evidence_id", evidenceId).order("created_at", { ascending: true });
+  if (error) throw error; return data ?? [];
+}
+export async function createAnnotation(input: {
+  case_id: string; evidence_id: string; kind?: string;
+  page?: number | null; timestamp_ms?: number | null;
+  region?: { x: number; y: number; w: number; h: number } | null;
+  color?: string; label?: string | null; body?: string | null;
+}) {
+  const { data: userRes } = await supabase.auth.getUser();
+  const uid = userRes.user?.id;
+  if (!uid) throw new Error("Not signed in");
+  const { data, error } = await supabase.from("annotations").insert({
+    case_id: input.case_id, evidence_id: input.evidence_id, author_id: uid,
+    kind: input.kind ?? "region", page: input.page ?? null, timestamp_ms: input.timestamp_ms ?? null,
+    region: (input.region ?? null) as any, color: input.color ?? "#22d3ee",
+    label: input.label ?? null, body: input.body ?? null,
+  }).select().single();
+  if (error) throw error; return data;
+}
+export async function deleteAnnotation(id: string) {
+  const { error } = await supabase.from("annotations").delete().eq("id", id);
+  if (error) throw error;
+}
+export async function signedEvidenceUrl(path: string, ttl = 600) {
+  const { data, error } = await supabase.storage.from("evidence").createSignedUrl(path, ttl);
+  if (error) throw error;
+  return data.signedUrl;
+}
 
 // ---------- Cases ----------
 export async function listCases() {

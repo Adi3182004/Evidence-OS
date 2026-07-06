@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, Upload, Loader2, FileText, Download, Share2, Sparkles,
   ShieldAlert, Plus, Trash2, Users, Building2, Car, MapPin,
-  BookOpen, MessageSquare, ScanText, Mic, UserPlus, Send,
+  BookOpen, MessageSquare, ScanText, Mic, UserPlus, Send, Eye,
 } from "lucide-react";
+import { MediaViewer } from "@/features/media/media-viewer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -141,6 +142,7 @@ function EvidenceTab({ caseId }: { caseId: string }) {
   const { data: evidence = [] } = useQuery({ queryKey: ["evidence", caseId], queryFn: () => listEvidence(caseId) });
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [viewer, setViewer] = useState<any | null>(null);
   const summarizeFn = useServerFn(summarizeEvidence);
   const ocrFn = useServerFn(ocrEvidence);
   const transcribeFn = useServerFn(transcribeEvidence);
@@ -218,6 +220,7 @@ function EvidenceTab({ caseId }: { caseId: string }) {
                 <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={e.created_at} /></td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex justify-end gap-1">
+                    <Button size="sm" variant="ghost" title="Open viewer" onClick={() => setViewer(e)}><Eye className="h-3.5 w-3.5" /></Button>
                     {(e.kind === "image" || e.kind === "pdf" || e.kind === "document") && (
                       <Button size="sm" variant="ghost" title="Run OCR" disabled={ocr.isPending} onClick={() => ocr.mutate(e.id)}><ScanText className="h-3.5 w-3.5" /></Button>
                     )}
@@ -233,6 +236,7 @@ function EvidenceTab({ caseId }: { caseId: string }) {
           </tbody>
         </table>
       )}
+      <MediaViewer open={!!viewer} onOpenChange={(v) => !v && setViewer(null)} evidence={viewer} />
     </GlassCard>
   );
 }
