@@ -220,6 +220,7 @@ function EvidenceTab({ caseId }: { caseId: string }) {
                 <td className="mono px-4 py-3 text-right text-xs text-muted-foreground"><RelTime iso={e.created_at} /></td>
                 <td className="px-4 py-3 text-right">
                   <div className="flex justify-end gap-1">
+                    <Button size="sm" variant="ghost" title="Open viewer" onClick={() => setViewer(e)}><Eye className="h-3.5 w-3.5" /></Button>
                     {(e.kind === "image" || e.kind === "pdf" || e.kind === "document") && (
                       <Button size="sm" variant="ghost" title="Run OCR" disabled={ocr.isPending} onClick={() => ocr.mutate(e.id)}><ScanText className="h-3.5 w-3.5" /></Button>
                     )}
