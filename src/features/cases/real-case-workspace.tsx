@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, Upload, Loader2, FileText, Download, Share2, Sparkles,
   ShieldAlert, Plus, Trash2, Users, Building2, Car, MapPin,
-  BookOpen, MessageSquare, ScanText, Mic, UserPlus, Send,
+  BookOpen, MessageSquare, ScanText, Mic, UserPlus, Send, Eye,
 } from "lucide-react";
+import { MediaViewer } from "@/features/media/media-viewer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
