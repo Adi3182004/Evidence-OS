@@ -236,6 +236,7 @@ function EvidenceTab({ caseId }: { caseId: string }) {
           </tbody>
         </table>
       )}
+      <MediaViewer open={!!viewer} onOpenChange={(v) => !v && setViewer(null)} evidence={viewer} />
     </GlassCard>
   );
 }
