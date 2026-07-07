@@ -4,6 +4,7 @@ import {
   ArrowLeft, Upload, Loader2, FileText, Download, Share2, Sparkles,
   ShieldAlert, Plus, Trash2, Users, Building2, Car, MapPin,
   BookOpen, MessageSquare, ScanText, Mic, UserPlus, Send, Eye,
+  Scan, Fingerprint, Radar, Link2,
 } from "lucide-react";
 import { MediaViewer } from "@/features/media/media-viewer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
