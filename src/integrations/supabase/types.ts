@@ -297,12 +297,72 @@ export type Database = {
           },
         ]
       }
+      detections: {
+        Row: {
+          bbox: Json | null
+          case_id: string
+          confidence: number | null
+          created_at: string
+          evidence_id: string
+          id: string
+          kind: string
+          label: string | null
+          linked_entity_id: string | null
+          linked_entity_type: string | null
+          metadata: Json | null
+        }
+        Insert: {
+          bbox?: Json | null
+          case_id: string
+          confidence?: number | null
+          created_at?: string
+          evidence_id: string
+          id?: string
+          kind: string
+          label?: string | null
+          linked_entity_id?: string | null
+          linked_entity_type?: string | null
+          metadata?: Json | null
+        }
+        Update: {
+          bbox?: Json | null
+          case_id?: string
+          confidence?: number | null
+          created_at?: string
+          evidence_id?: string
+          id?: string
+          kind?: string
+          label?: string | null
+          linked_entity_id?: string | null
+          linked_entity_type?: string | null
+          metadata?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "detections_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "detections_evidence_id_fkey"
+            columns: ["evidence_id"]
+            isOneToOne: false
+            referencedRelation: "evidence"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       evidence: {
         Row: {
+          ai_entities: Json | null
           ai_summary: string | null
           bookmarked: boolean
           case_id: string
           created_at: string
+          detections_status: string | null
+          embedding: string | null
           hash: string | null
           id: string
           kind: Database["public"]["Enums"]["file_kind"]
@@ -321,10 +381,13 @@ export type Database = {
           version: number
         }
         Insert: {
+          ai_entities?: Json | null
           ai_summary?: string | null
           bookmarked?: boolean
           case_id: string
           created_at?: string
+          detections_status?: string | null
+          embedding?: string | null
           hash?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["file_kind"]
@@ -343,10 +406,13 @@ export type Database = {
           version?: number
         }
         Update: {
+          ai_entities?: Json | null
           ai_summary?: string | null
           bookmarked?: boolean
           case_id?: string
           created_at?: string
+          detections_status?: string | null
+          embedding?: string | null
           hash?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["file_kind"]
@@ -957,6 +1023,20 @@ export type Database = {
       is_case_member: {
         Args: { _case_id: string; _user_id: string }
         Returns: boolean
+      }
+      match_evidence: {
+        Args: {
+          exclude_id?: string
+          match_count?: number
+          query_embedding: string
+        }
+        Returns: {
+          case_id: string
+          id: string
+          kind: string
+          name: string
+          similarity: number
+        }[]
       }
     }
     Enums: {
