@@ -147,6 +147,11 @@ function EvidenceTab({ caseId }: { caseId: string }) {
   const summarizeFn = useServerFn(summarizeEvidence);
   const ocrFn = useServerFn(ocrEvidence);
   const transcribeFn = useServerFn(transcribeEvidence);
+  const detectFn = useServerFn(detectInEvidence);
+  const embedFn = useServerFn(embedEvidence);
+  const similarFn = useServerFn(findSimilarEvidence);
+  const autoLinkFn = useServerFn(autoLinkEntities);
+  const [similar, setSimilar] = useState<{ evidenceId: string; name: string; rows: any[] } | null>(null);
 
   const upload = useMutation({
     mutationFn: async (files: FileList) => { for (const f of Array.from(files)) await uploadEvidence(caseId, f); },
@@ -170,6 +175,26 @@ function EvidenceTab({ caseId }: { caseId: string }) {
     mutationFn: (id: string) => transcribeFn({ data: { evidenceId: id } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("Transcription complete"); },
     onError: (e: any) => toast.error(e?.message ?? "Transcription failed"),
+  });
+  const detect = useMutation({
+    mutationFn: (id: string) => detectFn({ data: { evidenceId: id } }),
+    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success(`Detected ${r.faces} face(s), ${r.objects} object(s), ${r.plates} plate(s)`); },
+    onError: (e: any) => toast.error(e?.message ?? "Detection failed"),
+  });
+  const embedM = useMutation({
+    mutationFn: (id: string) => embedFn({ data: { evidenceId: id } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("Embedded for similarity"); },
+    onError: (e: any) => toast.error(e?.message ?? "Embed failed"),
+  });
+  const autoLink = useMutation({
+    mutationFn: (id: string) => autoLinkFn({ data: { evidenceId: id } }),
+    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success(`Linked ${r.created.people} people, ${r.created.organizations} orgs, ${r.created.vehicles} vehicles`); },
+    onError: (e: any) => toast.error(e?.message ?? "Auto-link failed"),
+  });
+  const similarM = useMutation({
+    mutationFn: async (e: any) => ({ e, res: await similarFn({ data: { evidenceId: e.id, limit: 10 } }) }),
+    onSuccess: ({ e, res }: any) => setSimilar({ evidenceId: e.id, name: e.name, rows: res.matches ?? [] }),
+    onError: (e: any) => toast.error(e?.message ?? "Similarity failed"),
   });
 
   return (
