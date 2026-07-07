@@ -392,3 +392,181 @@ export const generateReportPdf = createServerFn({ method: "POST" })
 
     return { reportId: reportRow.id, path, pages: pages.length };
   });
+
+// ============ PHASE 6 — ADVANCED AI ============
+
+const GATEWAY_EMBED = "https://ai.gateway.lovable.dev/v1/embeddings";
+const EMBED_MODEL = "openai/text-embedding-3-small"; // 1536 dims
+
+async function embed(input: string): Promise<number[]> {
+  const key = process.env.LOVABLE_API_KEY;
+  if (!key) throw new Error("LOVABLE_API_KEY not configured");
+  const res = await fetch(GATEWAY_EMBED, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model: EMBED_MODEL, input: input.slice(0, 6000) }),
+  });
+  if (!res.ok) throw new Error(`Embedding error ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const j = await res.json();
+  return j.data?.[0]?.embedding ?? [];
+}
+
+// ---------- Detect faces / objects / license plates ----------
+const DetectInput = z.object({ evidenceId: z.string().uuid() });
+export const detectInEvidence = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => DetectInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: e } = await supabase.from("evidence").select("*").eq("id", data.evidenceId).maybeSingle();
+    if (!e) throw new Error("Evidence not found");
+    if (e.kind !== "image") throw new Error("Detection only supports images");
+    if (!e.storage_path) throw new Error("Missing file");
+
+    await supabase.from("evidence").update({ detections_status: "running" }).eq("id", data.evidenceId);
+
+    const { data: file, error } = await supabase.storage.from("evidence").download(e.storage_path);
+    if (error || !file) throw new Error("Could not fetch file");
+    const b64 = Buffer.from(await file.arrayBuffer()).toString("base64");
+    const mime = file.type || "image/jpeg";
+
+    const raw = await callAiVision(
+      "You are a forensic computer-vision engine. Analyze the image and return ONLY strict JSON matching: {\"faces\":[{\"label\":string,\"confidence\":number,\"bbox\":{\"x\":n,\"y\":n,\"w\":n,\"h\":n}}], \"objects\":[{\"label\":string,\"confidence\":number,\"bbox\":{...}}], \"plates\":[{\"text\":string,\"confidence\":number,\"bbox\":{...}}]}. bbox values are 0-1 normalized. Faces are anonymous (Person A/B/C). Include only high-confidence items.",
+      "Detect faces, notable objects, and any visible vehicle license plates in this image.",
+      `data:${mime};base64,${b64}`,
+      true,
+    );
+    let parsed: any = {};
+    try { parsed = JSON.parse(raw); } catch { parsed = { faces: [], objects: [], plates: [] }; }
+
+    // Wipe prior auto detections for this evidence
+    await supabase.from("detections").delete().eq("evidence_id", data.evidenceId);
+
+    const rows: any[] = [];
+    for (const f of parsed.faces ?? []) rows.push({ evidence_id: e.id, case_id: e.case_id, kind: "face", label: f.label ?? "Person", confidence: f.confidence ?? null, bbox: f.bbox ?? null });
+    for (const o of parsed.objects ?? []) rows.push({ evidence_id: e.id, case_id: e.case_id, kind: "object", label: o.label ?? "object", confidence: o.confidence ?? null, bbox: o.bbox ?? null });
+    for (const p of parsed.plates ?? []) rows.push({ evidence_id: e.id, case_id: e.case_id, kind: "license_plate", label: p.text ?? "PLATE", confidence: p.confidence ?? null, bbox: p.bbox ?? null });
+
+    if (rows.length) await supabase.from("detections").insert(rows);
+    await supabase.from("evidence").update({ detections_status: "done" }).eq("id", data.evidenceId);
+
+    // Auto-link plates to vehicles table
+    for (const p of parsed.plates ?? []) {
+      const plate = String(p.text ?? "").trim().toUpperCase();
+      if (!plate) continue;
+      const { data: exists } = await supabase.from("vehicles").select("id").eq("case_id", e.case_id).ilike("plate", plate).maybeSingle();
+      if (!exists) {
+        await supabase.from("vehicles").insert({ case_id: e.case_id, plate, make: null, model: null });
+      }
+    }
+
+    return { faces: parsed.faces?.length ?? 0, objects: parsed.objects?.length ?? 0, plates: parsed.plates?.length ?? 0 };
+  });
+
+// ---------- Embed evidence for similarity search ----------
+const EmbedInput = z.object({ evidenceId: z.string().uuid() });
+export const embedEvidence = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => EmbedInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: e } = await supabase.from("evidence").select("id,name,kind,ai_summary,ocr_text,transcript,labels,tags").eq("id", data.evidenceId).maybeSingle();
+    if (!e) throw new Error("Evidence not found");
+    const source = [
+      e.name,
+      e.kind,
+      (e.labels ?? []).join(" "),
+      (e.tags ?? []).join(" "),
+      e.ai_summary ?? "",
+      String(e.ocr_text ?? "").slice(0, 3000),
+      String(e.transcript ?? "").slice(0, 3000),
+    ].filter(Boolean).join("\n").trim();
+    if (!source) throw new Error("No text content to embed — run OCR or summarize first");
+    const vec = await embed(source);
+    // supabase-js accepts vector as JSON-like string
+    const { error } = await supabase.from("evidence").update({ embedding: vec as any }).eq("id", data.evidenceId);
+    if (error) throw new Error(error.message);
+    return { dims: vec.length };
+  });
+
+// ---------- Find similar evidence across cases ----------
+const SimilarInput = z.object({ evidenceId: z.string().uuid(), limit: z.number().int().min(1).max(50).default(10) });
+export const findSimilarEvidence = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => SimilarInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: e } = await supabase.from("evidence").select("id,embedding").eq("id", data.evidenceId).maybeSingle();
+    if (!e) throw new Error("Evidence not found");
+    if (!e.embedding) throw new Error("Evidence has no embedding — run 'Embed' first");
+    const { data: matches, error } = await supabase.rpc("match_evidence", {
+      query_embedding: e.embedding as any,
+      match_count: data.limit,
+      exclude_id: data.evidenceId,
+    });
+    if (error) throw new Error(error.message);
+    return { matches: matches ?? [] };
+  });
+
+// ---------- Auto-link entities from OCR / transcript to graph ----------
+const AutoLinkInput = z.object({ evidenceId: z.string().uuid() });
+export const autoLinkEntities = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => AutoLinkInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: e } = await supabase.from("evidence").select("id,case_id,ocr_text,transcript,ai_summary,name").eq("id", data.evidenceId).maybeSingle();
+    if (!e) throw new Error("Evidence not found");
+    const text = [e.ai_summary, e.ocr_text, e.transcript, e.name].filter(Boolean).join("\n").slice(0, 7000);
+    if (!text.trim()) throw new Error("No text — OCR/transcribe first");
+
+    const raw = await callAi(
+      "Extract named entities from investigative text. Return ONLY JSON: {\"people\":[{\"name\":string,\"role\":string?}],\"organizations\":[{\"name\":string,\"type\":string?}],\"vehicles\":[{\"plate\":string,\"description\":string?}],\"locations\":[{\"name\":string}]}. Empty arrays if none. Deduplicate.",
+      text,
+      true,
+    );
+    let ex: any = {};
+    try { ex = JSON.parse(raw); } catch { ex = { people: [], organizations: [], vehicles: [], locations: [] }; }
+
+    const created = { people: 0, organizations: 0, vehicles: 0, locations: 0 };
+
+    for (const p of ex.people ?? []) {
+      const name = String(p.name ?? "").trim();
+      if (!name) continue;
+      const { data: exists } = await supabase.from("people").select("id").eq("case_id", e.case_id).ilike("name", name).maybeSingle();
+      if (!exists) {
+        await supabase.from("people").insert({ case_id: e.case_id, name, role: p.role ?? null });
+        created.people++;
+      }
+    }
+    for (const o of ex.organizations ?? []) {
+      const name = String(o.name ?? "").trim();
+      if (!name) continue;
+      const { data: exists } = await supabase.from("organizations").select("id").eq("case_id", e.case_id).ilike("name", name).maybeSingle();
+      if (!exists) {
+        await supabase.from("organizations").insert({ case_id: e.case_id, name, type: o.type ?? null });
+        created.organizations++;
+      }
+    }
+    for (const v of ex.vehicles ?? []) {
+      const plate = String(v.plate ?? "").trim().toUpperCase();
+      if (!plate) continue;
+      const { data: exists } = await supabase.from("vehicles").select("id").eq("case_id", e.case_id).ilike("plate", plate).maybeSingle();
+      if (!exists) {
+        await supabase.from("vehicles").insert({ case_id: e.case_id, plate });
+        created.vehicles++;
+      }
+    }
+    for (const l of ex.locations ?? []) {
+      const name = String(l.name ?? "").trim();
+      if (!name) continue;
+      const { data: exists } = await supabase.from("locations").select("id").eq("case_id", e.case_id).ilike("name", name).maybeSingle();
+      if (!exists) {
+        await supabase.from("locations").insert({ case_id: e.case_id, name });
+        created.locations++;
+      }
+    }
+
+    await supabase.from("evidence").update({ ai_entities: ex as any }).eq("id", data.evidenceId);
+    return { created, entities: ex };
+  });
