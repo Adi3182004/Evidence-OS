@@ -24,7 +24,7 @@ import {
   type TaskRow, type PersonRow, type OrganizationRow, type VehicleRow, type LocationRow,
 } from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
-import { summarizeCase, scoreCaseRisk, summarizeEvidence, ocrEvidence, transcribeEvidence, generateReportPdf } from "@/lib/ai.functions";
+import { summarizeCase, scoreCaseRisk, summarizeEvidence, ocrEvidence, transcribeEvidence, generateReportPdf, detectInEvidence, embedEvidence, findSimilarEvidence, autoLinkEntities } from "@/lib/ai.functions";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { Button } from "@/components/ui/button";
