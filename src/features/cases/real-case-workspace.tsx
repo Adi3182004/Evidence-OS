@@ -4,6 +4,7 @@ import {
   ArrowLeft, Upload, Loader2, FileText, Download, Share2, Sparkles,
   ShieldAlert, Plus, Trash2, Users, Building2, Car, MapPin,
   BookOpen, MessageSquare, ScanText, Mic, UserPlus, Send, Eye,
+  Scan, Fingerprint, Radar, Link2,
 } from "lucide-react";
 import { MediaViewer } from "@/features/media/media-viewer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,7 +24,7 @@ import {
   type TaskRow, type PersonRow, type OrganizationRow, type VehicleRow, type LocationRow,
 } from "@/lib/api";
 import { supabase } from "@/integrations/supabase/client";
-import { summarizeCase, scoreCaseRisk, summarizeEvidence, ocrEvidence, transcribeEvidence, generateReportPdf } from "@/lib/ai.functions";
+import { summarizeCase, scoreCaseRisk, summarizeEvidence, ocrEvidence, transcribeEvidence, generateReportPdf, detectInEvidence, embedEvidence, findSimilarEvidence, autoLinkEntities } from "@/lib/ai.functions";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
 import { Button } from "@/components/ui/button";
@@ -146,6 +147,11 @@ function EvidenceTab({ caseId }: { caseId: string }) {
   const summarizeFn = useServerFn(summarizeEvidence);
   const ocrFn = useServerFn(ocrEvidence);
   const transcribeFn = useServerFn(transcribeEvidence);
+  const detectFn = useServerFn(detectInEvidence);
+  const embedFn = useServerFn(embedEvidence);
+  const similarFn = useServerFn(findSimilarEvidence);
+  const autoLinkFn = useServerFn(autoLinkEntities);
+  const [similar, setSimilar] = useState<{ evidenceId: string; name: string; rows: any[] } | null>(null);
 
   const upload = useMutation({
     mutationFn: async (files: FileList) => { for (const f of Array.from(files)) await uploadEvidence(caseId, f); },
@@ -169,6 +175,26 @@ function EvidenceTab({ caseId }: { caseId: string }) {
     mutationFn: (id: string) => transcribeFn({ data: { evidenceId: id } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("Transcription complete"); },
     onError: (e: any) => toast.error(e?.message ?? "Transcription failed"),
+  });
+  const detect = useMutation({
+    mutationFn: (id: string) => detectFn({ data: { evidenceId: id } }),
+    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success(`Detected ${r.faces} face(s), ${r.objects} object(s), ${r.plates} plate(s)`); },
+    onError: (e: any) => toast.error(e?.message ?? "Detection failed"),
+  });
+  const embedM = useMutation({
+    mutationFn: (id: string) => embedFn({ data: { evidenceId: id } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success("Embedded for similarity"); },
+    onError: (e: any) => toast.error(e?.message ?? "Embed failed"),
+  });
+  const autoLink = useMutation({
+    mutationFn: (id: string) => autoLinkFn({ data: { evidenceId: id } }),
+    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ["evidence", caseId] }); toast.success(`Linked ${r.created.people} people, ${r.created.organizations} orgs, ${r.created.vehicles} vehicles`); },
+    onError: (e: any) => toast.error(e?.message ?? "Auto-link failed"),
+  });
+  const similarM = useMutation({
+    mutationFn: async (e: any) => ({ e, res: await similarFn({ data: { evidenceId: e.id, limit: 10 } }) }),
+    onSuccess: ({ e, res }: any) => setSimilar({ evidenceId: e.id, name: e.name, rows: res.matches ?? [] }),
+    onError: (e: any) => toast.error(e?.message ?? "Similarity failed"),
   });
 
   return (
@@ -228,6 +254,12 @@ function EvidenceTab({ caseId }: { caseId: string }) {
                       <Button size="sm" variant="ghost" title="Transcribe" disabled={transcribe.isPending} onClick={() => transcribe.mutate(e.id)}><Mic className="h-3.5 w-3.5" /></Button>
                     )}
                     <Button size="sm" variant="ghost" title="AI summary" disabled={summarize.isPending} onClick={() => summarize.mutate(e.id)}><Sparkles className="h-3.5 w-3.5" /></Button>
+                    {e.kind === "image" && (
+                      <Button size="sm" variant="ghost" title="Detect faces / objects / plates" disabled={detect.isPending} onClick={() => detect.mutate(e.id)}><Scan className="h-3.5 w-3.5" /></Button>
+                    )}
+                    <Button size="sm" variant="ghost" title="Auto-link entities to graph" disabled={autoLink.isPending} onClick={() => autoLink.mutate(e.id)}><Link2 className="h-3.5 w-3.5" /></Button>
+                    <Button size="sm" variant="ghost" title="Embed for similarity" disabled={embedM.isPending} onClick={() => embedM.mutate(e.id)}><Fingerprint className="h-3.5 w-3.5" /></Button>
+                    <Button size="sm" variant="ghost" title="Find similar evidence" disabled={similarM.isPending} onClick={() => similarM.mutate(e)}><Radar className="h-3.5 w-3.5" /></Button>
                     <DownloadBtn path={e.storage_path} name={e.name} />
                   </div>
                 </td>
@@ -237,6 +269,26 @@ function EvidenceTab({ caseId }: { caseId: string }) {
         </table>
       )}
       <MediaViewer open={!!viewer} onOpenChange={(v) => !v && setViewer(null)} evidence={viewer} />
+      <Dialog open={!!similar} onOpenChange={(v) => !v && setSimilar(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Similar to "{similar?.name}"</DialogTitle></DialogHeader>
+          {!similar?.rows.length ? (
+            <div className="py-6 text-center text-sm text-muted-foreground">No similar evidence found. Ensure other items have been embedded.</div>
+          ) : (
+            <div className="max-h-[420px] space-y-1 overflow-auto">
+              {similar.rows.map((r: any) => (
+                <div key={r.id} className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{r.name}</div>
+                    <div className="mono text-[10.5px] uppercase text-muted-foreground">{r.kind} · case {String(r.case_id).slice(0, 8)}</div>
+                  </div>
+                  <div className="mono text-xs text-primary">{(Number(r.similarity) * 100).toFixed(1)}%</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </GlassCard>
   );
 }
