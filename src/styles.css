@@ -75,7 +75,7 @@
   --surface-3: oklch(0.26 0.028 260);
   --glass: oklch(0.22 0.03 260 / 0.55);
 
-  --card: oklch(0.20 0.024 260);
+  --card: oklch(0.2 0.024 260);
   --card-foreground: oklch(0.96 0.005 250);
   --popover: oklch(0.22 0.028 260);
   --popover-foreground: oklch(0.96 0.005 250);
@@ -100,12 +100,12 @@
   --success-foreground: oklch(0.14 0.03 260);
   --info: oklch(0.72 0.14 230);
   --info-foreground: oklch(0.14 0.03 260);
-  --critical: oklch(0.60 0.25 15);
+  --critical: oklch(0.6 0.25 15);
   --critical-foreground: oklch(0.98 0.005 260);
 
   --border: oklch(1 0 0 / 0.08);
   --border-strong: oklch(1 0 0 / 0.14);
-  --input: oklch(1 0 0 / 0.10);
+  --input: oklch(1 0 0 / 0.1);
   --ring: oklch(0.78 0.14 210 / 0.6);
 
   --chart-1: oklch(0.78 0.14 210);
@@ -123,7 +123,7 @@
   --sidebar-border: oklch(1 0 0 / 0.06);
   --sidebar-ring: oklch(0.78 0.14 210 / 0.5);
 
-  --gradient-primary: linear-gradient(135deg, oklch(0.72 0.16 210), oklch(0.65 0.20 285));
+  --gradient-primary: linear-gradient(135deg, oklch(0.72 0.16 210), oklch(0.65 0.2 285));
   --gradient-surface: linear-gradient(180deg, oklch(0.22 0.028 260), oklch(0.17 0.02 260));
   --glow-primary: 0 0 32px oklch(0.78 0.14 210 / 0.35);
   --shadow-elev: 0 8px 32px oklch(0 0 0 / 0.4), 0 1px 0 oklch(1 0 0 / 0.05) inset;
@@ -137,7 +137,8 @@
   * {
     border-color: var(--color-border);
   }
-  html, body {
+  html,
+  body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);

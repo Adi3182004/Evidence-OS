@@ -1,0 +1,14 @@
+[
+  {
+    "sender": "neel.kapoor@orionlogistics.com",
+    "recipients": ["maya.rao@kavyasystems.com"],
+    "ts": "2026-07-08T20:25:00Z",
+    "body": "The ledger needs to be cleared. Meet me at the server entry. I'll be in vehicle MH-00-XX-0000."
+  },
+  {
+    "sender": "maya.rao@kavyasystems.com",
+    "recipients": ["neel.kapoor@orionlogistics.com"],
+    "ts": "2026-07-08T20:30:00Z",
+    "body": "Understood. I am heading back in. Keep the engine running."
+  }
+]

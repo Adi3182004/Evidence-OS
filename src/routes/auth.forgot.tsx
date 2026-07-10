@@ -31,21 +31,37 @@ function ForgotPage() {
   return (
     <AuthShell title="Reset password" subtitle="Account recovery">
       {sent ? (
-        <p className="text-sm text-muted-foreground">Check your inbox for a secure link to reset your password.</p>
+        <p className="text-sm text-muted-foreground">
+          Check your inbox for a secure link to reset your password.
+        </p>
       ) : (
         <>
-          <p className="mb-4 text-sm text-muted-foreground">Enter your work email and we'll send you a secure recovery link.</p>
+          <p className="mb-4 text-sm text-muted-foreground">
+            Enter your work email and we'll send you a secure recovery link.
+          </p>
           <form onSubmit={onSubmit} className="space-y-3">
             <label className="block">
-              <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">Work email</div>
-              <Input className="mt-1" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+                Work email
+              </div>
+              <Input
+                className="mt-1"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
             </label>
-            <Button className="w-full" size="lg" disabled={loading}>{loading ? "Sending…" : "Send recovery link"}</Button>
+            <Button className="w-full" size="lg" disabled={loading}>
+              {loading ? "Sending…" : "Send recovery link"}
+            </Button>
           </form>
         </>
       )}
       <div className="mt-6 text-center text-xs text-muted-foreground">
-        <Link to="/auth/login" className="text-primary hover:underline">Back to sign in</Link>
+        <Link to="/auth/login" className="text-primary hover:underline">
+          Back to sign in
+        </Link>
       </div>
     </AuthShell>
   );

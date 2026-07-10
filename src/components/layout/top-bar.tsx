@@ -30,14 +30,17 @@ export function TopBar() {
   });
   const unread = notifs.filter((n) => !n.read).length;
 
-  const initials = profile?.initials ?? (profile?.display_name?.slice(0, 2).toUpperCase() ?? "??");
+  const initials = profile?.initials ?? profile?.display_name?.slice(0, 2).toUpperCase() ?? "??";
   const color = profile?.avatar_color ?? "oklch(0.60 0.15 250)";
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/70 px-3 backdrop-blur-xl">
       <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
       <div className="mx-2 h-6 w-px bg-border" />
-      <Link to="/search" className="group flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-surface-1/80 px-3 text-sm text-muted-foreground transition hover:border-border-strong hover:text-foreground max-w-xl">
+      <Link
+        to="/search"
+        className="group flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-surface-1/80 px-3 text-sm text-muted-foreground transition hover:border-border-strong hover:text-foreground max-w-xl"
+      >
         <Search className="h-4 w-4" />
         <span className="truncate">Search cases, evidence, people, vehicles, entities…</span>
         <span className="ml-auto flex items-center gap-1">
@@ -48,7 +51,9 @@ export function TopBar() {
       </Link>
       <div className="ml-auto flex items-center gap-1">
         <Button variant="ghost" size="sm" className="gap-1.5" asChild>
-          <Link to="/cases"><Plus className="h-4 w-4" /> New Case</Link>
+          <Link to="/cases">
+            <Plus className="h-4 w-4" /> New Case
+          </Link>
         </Button>
         <Button variant="ghost" size="icon" asChild>
           <Link to="/notifications" aria-label="Notifications" className="relative">
@@ -58,7 +63,9 @@ export function TopBar() {
             )}
           </Link>
         </Button>
-        <Button variant="ghost" size="icon"><HelpCircle className="h-4 w-4" /></Button>
+        <Button variant="ghost" size="icon">
+          <HelpCircle className="h-4 w-4" />
+        </Button>
 
         {isAuthenticated && (
           <DropdownMenu>
@@ -70,11 +77,17 @@ export function TopBar() {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel>
                 <div className="text-sm font-medium">{profile?.display_name ?? "Account"}</div>
-                <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{profile?.email ?? ""}</div>
+                <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+                  {profile?.email ?? ""}
+                </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem asChild><Link to="/settings">Settings</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link to="/notifications">Notifications</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/settings">Settings</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/notifications">Notifications</Link>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={async () => {

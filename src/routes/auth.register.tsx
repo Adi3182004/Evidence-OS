@@ -13,13 +13,20 @@ export const Route = createFileRoute("/auth/register")({
 
 function RegisterPage() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", organization: "", password: "" });
+  const [form, setForm] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    organization: "",
+    password: "",
+  });
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     const displayName = `${form.firstName} ${form.lastName}`.trim();
+    localStorage.setItem("EVIDENCEOS_MODE", "local_demo");
     const { error } = await supabase.auth.signUp({
       email: form.email,
       password: form.password,
@@ -34,7 +41,8 @@ function RegisterPage() {
     navigate({ to: "/dashboard" });
   }
 
-  const set = (k: string) => (e: any) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm({ ...form, [k]: e.target.value });
 
   return (
     <AuthShell title="Create your workspace" subtitle="Join EVIDENCE OS">
@@ -43,22 +51,46 @@ function RegisterPage() {
           <Field label="First name" value={form.firstName} onChange={set("firstName")} required />
           <Field label="Last name" value={form.lastName} onChange={set("lastName")} required />
         </div>
-        <Field label="Work email" type="email" value={form.email} onChange={set("email")} required />
+        <Field
+          label="Work email"
+          type="email"
+          value={form.email}
+          onChange={set("email")}
+          required
+        />
         <Field label="Organization" value={form.organization} onChange={set("organization")} />
-        <Field label="Password" type="password" value={form.password} onChange={set("password")} required minLength={8} />
-        <Button className="w-full" size="lg" disabled={loading}>{loading ? "Creating…" : "Create account"}</Button>
+        <Field
+          label="Password"
+          type="password"
+          value={form.password}
+          onChange={set("password")}
+          required
+          minLength={8}
+        />
+        <Button className="w-full" size="lg" disabled={loading}>
+          {loading ? "Creating…" : "Create account"}
+        </Button>
       </form>
       <div className="mt-6 text-center text-xs text-muted-foreground">
-        Already have an account? <Link to="/auth/login" className="text-primary hover:underline">Sign in</Link>
+        Already have an account?{" "}
+        <Link to="/auth/login" className="text-primary hover:underline">
+          Sign in
+        </Link>
       </div>
     </AuthShell>
   );
 }
 
-function Field({ label, ...rest }: any) {
+interface FieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
+  label: string;
+}
+
+function Field({ label, ...rest }: FieldProps) {
   return (
     <label className="block">
-      <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+        {label}
+      </div>
       <Input className="mt-1" {...rest} />
     </label>
   );

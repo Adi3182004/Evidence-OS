@@ -1,0 +1,5 @@
+timestamp,badge_id,actor,action,location
+2026-07-08 08:30:00,B-102,Arjun Mehta,entry,Main Lobby
+2026-07-08 19:30:00,B-105,Maya Rao,exit,Main Lobby
+2026-07-08 20:41:00,B-105,Maya Rao,entry,Main Server Room
+2026-07-08 21:15:00,B-105,Maya Rao,exit,Main Lobby

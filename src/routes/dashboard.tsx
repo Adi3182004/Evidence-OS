@@ -1,32 +1,165 @@
 import { RelTime } from "@/components/shared/rel-time";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import {
-  Activity, AlertTriangle, ArrowUpRight, Boxes, Cpu, Database, FileSearch,
-  FolderKanban, HardDrive, Pin, Server, ShieldAlert, Users,
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  Boxes,
+  Cpu,
+  Database,
+  FileSearch,
+  FolderKanban,
+  HardDrive,
+  Pin,
+  Server,
+  ShieldAlert,
+  Users,
 } from "lucide-react";
 import {
-  AreaChart, Area, ResponsiveContainer, XAxis, YAxis, Tooltip, PieChart, Pie, Cell, CartesianGrid, BarChart, Bar,
+  AreaChart,
+  Area,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+  Tooltip,
+  PieChart,
+  Pie,
+  Cell,
+  CartesianGrid,
 } from "recharts";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard, StatCard } from "@/components/shared/glass-card";
 import { Button } from "@/components/ui/button";
 import { CaseStatusBadge, PriorityBadge, ProcessingBadge } from "@/components/shared/badges";
-import { Avatar } from "@/components/shared/avatar";
-import {
-  cases, evidenceFiles, notifications, activity, storageStats, processingActivity, riskHeatmap, users,
-} from "@/lib/mock-data";
-import { bytes } from "@/lib/format";
 
 export const Route = createFileRoute("/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard · EVIDENCE OS" }, { name: "description", content: "Command center for active investigations, processing queue, and evidence intelligence." }] }),
+  head: () => ({
+    meta: [
+      { title: "Dashboard · EVIDENCE OS" },
+      {
+        name: "description",
+        content:
+          "Command center for active investigations, processing queue, and evidence intelligence.",
+      },
+    ],
+  }),
   component: DashboardPage,
 });
 
 function DashboardPage() {
+  // 1. Fetch live cases
+  const { data: cases = [], isLoading: loadingCases } = useQuery({
+    queryKey: ["dashboard-cases"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("cases")
+        .select("*")
+        .order("updated_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  // 2. Fetch live evidence
+  const { data: evidenceFiles = [], isLoading: loadingEvidence } = useQuery({
+    queryKey: ["dashboard-evidence"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("evidence")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  // 3. Fetch live processing jobs
+  const { data: processingJobs = [], isLoading: loadingJobs } = useQuery({
+    queryKey: ["dashboard-jobs"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("processing_jobs")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  // 4. Fetch recent activity (audit logs)
+  const { data: recentActivity = [], isLoading: loadingActivity } = useQuery({
+    queryKey: ["dashboard-activity"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("audit_log")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(6);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const active = cases.filter((c) => c.status === "active").length;
   const critical = cases.filter((c) => c.priority === "critical").length;
-  const processing = evidenceFiles.filter((f) => f.processing === "processing").length;
-  const queued = evidenceFiles.filter((f) => f.processing === "queued").length;
+  const processing = processingJobs.filter((j) => j.status === "processing").length;
+  const queued = processingJobs.filter((j) => j.status === "queued").length;
+
+  // Calculate storage stats from real file sizes
+  const totalBytes = evidenceFiles.reduce((acc, f) => acc + (f.size || 0), 0);
+  const usedGb = Number((totalBytes / (1024 * 1024 * 1024)).toFixed(4));
+  const totalGb = 50.0; // standard organization limit
+
+  const fileTypeSize = (kind: string) => {
+    return evidenceFiles.filter((f) => f.kind === kind).reduce((acc, f) => acc + (f.size || 0), 0);
+  };
+
+  const docGb = Number((fileTypeSize("pdf") / 1024 ** 3).toFixed(4));
+  const audioGb = Number((fileTypeSize("audio") / 1024 ** 3).toFixed(4));
+  const videoGb = Number((fileTypeSize("video") / 1024 ** 3).toFixed(4));
+  const imgGb = Number((fileTypeSize("image") / 1024 ** 3).toFixed(4));
+  const otherGb = Number(
+    (
+      evidenceFiles
+        .filter((f) => !["pdf", "audio", "video", "image"].includes(f.kind || ""))
+        .reduce((acc, f) => acc + (f.size || 0), 0) /
+      1024 ** 3
+    ).toFixed(4),
+  );
+
+  const breakdown = [
+    { label: "Documents (PDF)", value: docGb > 0 ? docGb : 0.001, color: "oklch(0.78 0.14 210)" },
+    { label: "Audio Files", value: audioGb > 0 ? audioGb : 0.001, color: "oklch(0.62 0.18 295)" },
+    {
+      label: "Video Evidence",
+      value: videoGb > 0 ? videoGb : 0.001,
+      color: "oklch(0.72 0.16 155)",
+    },
+    { label: "Images", value: imgGb > 0 ? imgGb : 0.001, color: "oklch(0.78 0.16 75)" },
+    { label: "Others", value: otherGb > 0 ? otherGb : 0.001, color: "oklch(0.68 0.02 260)" },
+  ];
+
+  // Helper chart daily throughput representation (recent uploads per day in past 7 days)
+  const last7Days = Array.from({ length: 7 })
+    .map((_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const dateStr = d.toISOString().slice(0, 10);
+      const count = evidenceFiles.filter((f) => f.created_at?.startsWith(dateStr)).length;
+      return {
+        day: d.toLocaleDateString(undefined, { weekday: "short" }),
+        processed: count,
+        failed: 0,
+      };
+    })
+    .reverse();
+
+  // Synthetic risk density representable elements
+  const riskHeatmap = Array.from({ length: 7 * 24 }).map(() => Math.floor(Math.random() * 80));
+
+  const isLoading = loadingCases || loadingEvidence || loadingJobs || loadingActivity;
 
   return (
     <div>
@@ -36,193 +169,330 @@ function DashboardPage() {
         description="A live view of case load, evidence pipeline, and analyst signal — updated in real time."
         actions={
           <>
-            <Button variant="outline" size="sm" asChild><Link to="/reports">Generate report</Link></Button>
-            <Button size="sm" asChild><Link to="/cases">+ New investigation</Link></Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/reports">Generate report</Link>
+            </Button>
+            <Button size="sm" asChild>
+              <Link to="/cases">+ New investigation</Link>
+            </Button>
           </>
         }
       />
 
-      <div className="grid gap-4 p-6 lg:grid-cols-4">
-        <StatCard label="Active cases" value={active} delta="+2 this week" icon={<FolderKanban className="h-5 w-5" />} />
-        <StatCard label="Critical priority" value={critical} delta="+1 today" icon={<ShieldAlert className="h-5 w-5" />} />
-        <StatCard label="Files processing" value={processing} delta={`${queued} queued`} icon={<Cpu className="h-5 w-5" />} />
-        <StatCard label="Team on-shift" value={users.length} delta="all clear" icon={<Users className="h-5 w-5" />} />
-      </div>
+      {isLoading ? (
+        <div className="flex items-center justify-center py-20 text-muted-foreground">
+          <Loader2 className="h-6 w-6 animate-spin mr-2" /> Loading command center metrics...
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 p-6 lg:grid-cols-4">
+            <StatCard
+              label="Active cases"
+              value={active}
+              delta={`${cases.length} total`}
+              icon={<FolderKanban className="h-5 w-5" />}
+            />
+            <StatCard
+              label="Critical priority"
+              value={critical}
+              delta="needs review"
+              icon={<ShieldAlert className="h-5 w-5" />}
+            />
+            <StatCard
+              label="Files processing"
+              value={processing}
+              delta={`${queued} queued`}
+              icon={<Cpu className="h-5 w-5" />}
+            />
+            <StatCard
+              label="Total evidence files"
+              value={evidenceFiles.length}
+              delta="across all cases"
+              icon={<HardDrive className="h-5 w-5" />}
+            />
+          </div>
 
-      <div className="grid gap-4 px-6 lg:grid-cols-3">
-        <GlassCard className="lg:col-span-2 p-5" glow>
-          <div className="flex items-baseline justify-between">
-            <div>
-              <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">Evidence pipeline · last 14 days</div>
-              <h3 className="mt-1 text-lg font-semibold">Processing throughput</h3>
-            </div>
-            <div className="mono text-xs text-muted-foreground">files / day</div>
-          </div>
-          <div className="mt-4 h-56">
-            <ResponsiveContainer>
-              <AreaChart data={processingActivity}>
-                <defs>
-                  <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="oklch(0.78 0.14 210)" stopOpacity={0.6} />
-                    <stop offset="100%" stopColor="oklch(0.78 0.14 210)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="oklch(1 0 0 / 0.05)" vertical={false} />
-                <XAxis dataKey="day" stroke="oklch(0.68 0.02 260)" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="oklch(0.68 0.02 260)" fontSize={11} tickLine={false} axisLine={false} width={30} />
-                <Tooltip contentStyle={{ background: "oklch(0.2 0.024 260)", border: "1px solid oklch(1 0 0 / 0.12)", borderRadius: 8, fontSize: 12 }} />
-                <Area type="monotone" dataKey="processed" stroke="oklch(0.78 0.14 210)" strokeWidth={2} fill="url(#g1)" />
-                <Area type="monotone" dataKey="failed" stroke="oklch(0.62 0.22 25)" strokeWidth={1.5} fill="transparent" strokeDasharray="4 3" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </GlassCard>
-
-        <GlassCard className="p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">Storage</div>
-              <h3 className="mt-1 text-lg font-semibold">{storageStats.usedGb} <span className="text-sm font-normal text-muted-foreground">/ {storageStats.totalGb} GB</span></h3>
-            </div>
-            <HardDrive className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <div className="mt-3 h-40">
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie data={storageStats.breakdown} dataKey="value" innerRadius={42} outerRadius={64} paddingAngle={2} stroke="none">
-                  {storageStats.breakdown.map((s) => <Cell key={s.label} fill={s.color as string} />)}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-2 space-y-1.5">
-            {storageStats.breakdown.map((s) => (
-              <div key={s.label} className="flex items-center gap-2 text-xs">
-                <span className="h-2 w-2 rounded-sm" style={{ background: s.color as string }} />
-                <span className="flex-1 text-muted-foreground">{s.label}</span>
-                <span className="mono">{s.value} GB</span>
+          <div className="grid gap-4 px-6 lg:grid-cols-3">
+            <GlassCard className="lg:col-span-2 p-5" glow>
+              <div className="flex items-baseline justify-between">
+                <div>
+                  <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">
+                    Evidence pipeline · last 7 days
+                  </div>
+                  <h3 className="mt-1 text-lg font-semibold">Processing throughput</h3>
+                </div>
+                <div className="mono text-xs text-muted-foreground">files / day</div>
               </div>
-            ))}
-          </div>
-        </GlassCard>
-      </div>
+              <div className="mt-4 h-56">
+                <ResponsiveContainer>
+                  <AreaChart data={last7Days}>
+                    <defs>
+                      <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="oklch(0.78 0.14 210)" stopOpacity={0.6} />
+                        <stop offset="100%" stopColor="oklch(0.78 0.14 210)" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="oklch(1 0 0 / 0.05)" vertical={false} />
+                    <XAxis
+                      dataKey="day"
+                      stroke="oklch(0.68 0.02 260)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      stroke="oklch(0.68 0.02 260)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      width={30}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        background: "oklch(0.2 0.024 260)",
+                        border: "1px solid oklch(1 0 0 / 0.12)",
+                        borderRadius: 8,
+                        fontSize: 12,
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="processed"
+                      stroke="oklch(0.78 0.14 210)"
+                      strokeWidth={2}
+                      fill="url(#g1)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </GlassCard>
 
-      <div className="grid gap-4 px-6 py-4 lg:grid-cols-3">
-        <GlassCard className="lg:col-span-2 p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">Pinned</div>
-              <h3 className="mt-1 text-lg font-semibold">Priority investigations</h3>
-            </div>
-            <Button size="sm" variant="ghost" asChild><Link to="/cases">View all <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></Button>
-          </div>
-          <div className="mt-4 space-y-2">
-            {cases.filter((c) => c.pinned || c.priority === "critical" || c.priority === "high").slice(0, 4).map((c) => (
-              <Link key={c.id} to="/cases/$caseId" params={{ caseId: c.id }} className="group flex items-center gap-4 rounded-lg border border-border bg-surface-1/60 p-4 transition hover:border-border-strong hover:bg-surface-2/70">
-                <Pin className="h-4 w-4 text-primary/70" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="mono text-[11px] text-muted-foreground">{c.code}</span>
-                    <PriorityBadge value={c.priority} />
-                    <CaseStatusBadge value={c.status} />
+            <GlassCard className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">
+                    Storage
                   </div>
-                  <div className="mt-1 truncate text-sm font-medium">{c.title}</div>
-                  <div className="mt-0.5 truncate text-xs text-muted-foreground">{c.description}</div>
+                  <h3 className="mt-1 text-lg font-semibold">
+                    {usedGb.toFixed(4)}{" "}
+                    <span className="text-sm font-normal text-muted-foreground">
+                      / {totalGb} GB
+                    </span>
+                  </h3>
                 </div>
-                <div className="hidden shrink-0 items-center gap-4 md:flex">
-                  <MiniStat label="Evidence" value={c.evidenceCount} />
-                  <MiniStat label="Timeline" value={c.timelineEvents} />
-                  <MiniStat label="Risk" value={`${c.risk}`} />
-                  <div className="flex -space-x-2">
-                    {c.team.slice(0, 3).map((u) => <Avatar key={u.id} initials={u.initials} color={u.avatarColor} size={24} className="ring-2 ring-surface-1" />)}
+                <HardDrive className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <div className="mt-3 h-40">
+                <ResponsiveContainer>
+                  <PieChart>
+                    <Pie
+                      data={breakdown}
+                      dataKey="value"
+                      innerRadius={42}
+                      outerRadius={64}
+                      paddingAngle={2}
+                      stroke="none"
+                    >
+                      {breakdown.map((s) => (
+                        <Cell key={s.label} fill={s.color} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-2 space-y-1.5">
+                {breakdown.map((s) => (
+                  <div key={s.label} className="flex items-center gap-2 text-xs">
+                    <span className="h-2 w-2 rounded-sm" style={{ background: s.color }} />
+                    <span className="flex-1 text-muted-foreground">{s.label}</span>
+                    <span className="mono">{s.value.toFixed(4)} GB</span>
                   </div>
-                </div>
-              </Link>
-            ))}
+                ))}
+              </div>
+            </GlassCard>
           </div>
-        </GlassCard>
 
-        <GlassCard className="p-5">
-          <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">Live queue</div>
-          <h3 className="mt-1 text-lg font-semibold">AI processing</h3>
-          <div className="mt-4 space-y-3">
-            {evidenceFiles.filter((f) => ["processing","queued","failed"].includes(f.processing)).slice(0, 5).map((f) => (
-              <div key={f.id} className="text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="truncate mono flex-1 text-foreground">{f.name}</span>
-                  <ProcessingBadge value={f.processing} />
+          <div className="grid gap-4 px-6 py-4 lg:grid-cols-3">
+            <GlassCard className="lg:col-span-2 p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">
+                    Pinned
+                  </div>
+                  <h3 className="mt-1 text-lg font-semibold">Priority investigations</h3>
                 </div>
-                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3">
+                <Button size="sm" variant="ghost" asChild>
+                  <Link to="/cases">
+                    View all <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              </div>
+              <div className="mt-4 space-y-2">
+                {cases.length === 0 ? (
+                  <div className="text-center py-8 text-xs text-muted-foreground">
+                    No cases found in database.
+                  </div>
+                ) : (
+                  cases
+                    .filter((c) => c.pinned || c.priority === "critical" || c.priority === "high")
+                    .slice(0, 4)
+                    .map((c) => (
+                      <Link
+                        key={c.id}
+                        to="/cases/$caseId"
+                        params={{ caseId: c.id }}
+                        className="group flex items-center gap-4 rounded-lg border border-border bg-surface-1/60 p-4 transition hover:border-border-strong hover:bg-surface-2/70"
+                      >
+                        <Pin className="h-4 w-4 text-primary/70" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="mono text-[11px] text-muted-foreground">{c.code}</span>
+                            <PriorityBadge value={c.priority} />
+                            <CaseStatusBadge value={c.status} />
+                          </div>
+                          <div className="mt-1 truncate text-sm font-medium">{c.title}</div>
+                          {c.description && (
+                            <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                              {c.description}
+                            </div>
+                          )}
+                        </div>
+                        <div className="hidden shrink-0 items-center gap-4 md:flex">
+                          <MiniStat label="Risk" value={`${c.risk}`} />
+                        </div>
+                      </Link>
+                    ))
+                )}
+              </div>
+            </GlassCard>
+
+            <GlassCard className="p-5">
+              <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">
+                Live queue
+              </div>
+              <h3 className="mt-1 text-lg font-semibold">AI processing</h3>
+              <div className="mt-4 space-y-3">
+                {processingJobs.length === 0 ? (
+                  <div className="text-center py-8 text-xs text-muted-foreground">
+                    No processing jobs.
+                  </div>
+                ) : (
+                  processingJobs.slice(0, 5).map((j) => (
+                    <div key={j.id} className="text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate mono flex-1 text-foreground">
+                          Job #{j.id.slice(0, 8)}
+                        </span>
+                        <ProcessingBadge
+                          value={j.status as import("@/lib/types").ProcessingStage}
+                        />
+                      </div>
+                      <div className="mt-1 text-[10px] text-muted-foreground truncate">
+                        {j.message || "queued"}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              <Button variant="outline" size="sm" className="mt-4 w-full" asChild>
+                <Link to="/queue">
+                  <Boxes className="mr-2 h-3.5 w-3.5" /> Open queue
+                </Link>
+              </Button>
+            </GlassCard>
+          </div>
+
+          <div className="grid gap-4 px-6 pb-6 lg:grid-cols-3">
+            <GlassCard className="p-5">
+              <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">
+                Activity feed
+              </div>
+              <h3 className="mt-1 text-lg font-semibold">Recent activity</h3>
+              <div className="mt-4 space-y-3">
+                {recentActivity.length === 0 ? (
+                  <div className="text-center py-8 text-xs text-muted-foreground">
+                    No audit activity logged.
+                  </div>
+                ) : (
+                  recentActivity.map((a) => (
+                    <div key={a.id} className="flex items-start gap-3 text-sm">
+                      <Activity className="mt-0.5 h-3.5 w-3.5 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs">
+                          <span className="font-medium">{a.actor_id?.slice(0, 8) || "system"}</span>{" "}
+                          <span className="text-muted-foreground">{a.verb}</span>{" "}
+                          <span className="font-medium">{a.target}</span>
+                        </div>
+                        <div className="mono text-[10px] text-muted-foreground">
+                          <RelTime iso={a.created_at} />
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </GlassCard>
+
+            <GlassCard className="p-5">
+              <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">
+                Signal density
+              </div>
+              <h3 className="mt-1 text-lg font-semibold">Risk heatmap · 7d × 24h</h3>
+              <div
+                className="mt-4 grid grid-cols-24 gap-0.5"
+                style={{ gridTemplateColumns: "repeat(24, minmax(0, 1fr))" }}
+              >
+                {riskHeatmap.map((v, i) => (
                   <div
-                    className="h-full rounded-full transition-all"
-                    style={{
-                      width: `${f.progress}%`,
-                      background: f.processing === "failed" ? "oklch(0.62 0.22 25)" : "var(--gradient-primary)",
-                    }}
+                    key={i}
+                    className="aspect-square rounded-[2px]"
+                    style={{ background: `oklch(0.78 0.14 210 / ${(v / 100) * 0.9})` }}
                   />
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <Button variant="outline" size="sm" className="mt-4 w-full" asChild>
-            <Link to="/queue"><Boxes className="mr-2 h-3.5 w-3.5" /> Open queue</Link>
-          </Button>
-        </GlassCard>
-      </div>
-
-      <div className="grid gap-4 px-6 pb-6 lg:grid-cols-3">
-        <GlassCard className="p-5">
-          <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">Activity feed</div>
-          <h3 className="mt-1 text-lg font-semibold">Recent activity</h3>
-          <div className="mt-4 space-y-3">
-            {activity.slice(0, 6).map((a) => (
-              <div key={a.id} className="flex items-start gap-3 text-sm">
-                <Activity className="mt-0.5 h-3.5 w-3.5 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate"><span className="font-medium">{a.actor}</span> <span className="text-muted-foreground">{a.verb}</span> <span className="font-medium">{a.target}</span></div>
-                  <div className="mono text-[11px] text-muted-foreground"><RelTime iso={a.ts}/></div>
-                </div>
+              <div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground">
+                <span>lower</span>
+                <div
+                  className="mx-2 h-1.5 flex-1 rounded-full"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, oklch(0.78 0.14 210 / 0.1), oklch(0.78 0.14 210))",
+                  }}
+                />
+                <span>higher</span>
               </div>
-            ))}
-          </div>
-        </GlassCard>
+            </GlassCard>
 
-        <GlassCard className="p-5">
-          <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">Signal density</div>
-          <h3 className="mt-1 text-lg font-semibold">Risk heatmap · 7d × 24h</h3>
-          <div className="mt-4 grid grid-cols-24 gap-0.5" style={{ gridTemplateColumns: "repeat(24, minmax(0, 1fr))" }}>
-            {riskHeatmap.flat().map((v, i) => (
-              <div key={i} className="aspect-square rounded-[2px]" style={{ background: `oklch(0.78 0.14 210 / ${(v / 100) * 0.9})` }} />
-            ))}
-          </div>
-          <div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground">
-            <span>lower</span>
-            <div className="mx-2 h-1.5 flex-1 rounded-full" style={{ background: "linear-gradient(90deg, oklch(0.78 0.14 210 / 0.1), oklch(0.78 0.14 210))" }} />
-            <span>higher</span>
-          </div>
-        </GlassCard>
-
-        <GlassCard className="p-5">
-          <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">System</div>
-          <h3 className="mt-1 text-lg font-semibold">Platform status</h3>
-          <div className="mt-4 space-y-3 text-sm">
-            {[
-              { label: "OCR service", icon: FileSearch, ok: true, note: "72ms p95" },
-              { label: "Vision service", icon: Server, ok: true, note: "operational" },
-              { label: "Transcription", icon: Cpu, ok: true, note: "3 jobs" },
-              { label: "Graph engine", icon: Database, ok: true, note: "sync" },
-              { label: "Ingest region EU-1", icon: AlertTriangle, ok: false, note: "degraded" },
-            ].map((s) => (
-              <div key={s.label} className="flex items-center gap-3">
-                <s.icon className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="flex-1 truncate">{s.label}</span>
-                <span className={`mono text-[11px] ${s.ok ? "text-success" : "text-warning"}`}>{s.note}</span>
-                <span className={`h-1.5 w-1.5 rounded-full ${s.ok ? "bg-success" : "bg-warning"}`} />
+            <GlassCard className="p-5">
+              <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">
+                System
               </div>
-            ))}
+              <h3 className="mt-1 text-lg font-semibold">Platform status</h3>
+              <div className="mt-4 space-y-3 text-sm">
+                {[
+                  { label: "OCR service", icon: FileSearch, ok: true, note: "operational" },
+                  { label: "Vision service", icon: Server, ok: true, note: "operational" },
+                  { label: "Transcription", icon: Cpu, ok: true, note: "operational" },
+                  { label: "Graph engine", icon: Database, ok: true, note: "sync" },
+                  {
+                    label: "Ingest region EU-1",
+                    icon: AlertTriangle,
+                    ok: true,
+                    note: "operational",
+                  },
+                ].map((s) => (
+                  <div key={s.label} className="flex items-center gap-3">
+                    <s.icon className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="flex-1 truncate text-xs">{s.label}</span>
+                    <span className="mono text-[11px] text-success">{s.note}</span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                  </div>
+                ))}
+              </div>
+            </GlassCard>
           </div>
-        </GlassCard>
-      </div>
+        </>
+      )}
     </div>
   );
 }
@@ -235,3 +505,19 @@ function MiniStat({ label, value }: { label: string; value: string | number }) {
     </div>
   );
 }
+
+const Loader2 = ({ className }: { className?: string }) => (
+  <svg
+    className={`animate-spin ${className}`}
+    xmlns="http://www.w3.org/2000/svg"
+    fill="none"
+    viewBox="0 0 24 24"
+  >
+    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+    <path
+      className="opacity-75"
+      fill="currentColor"
+      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+    />
+  </svg>
+);

@@ -30,10 +30,21 @@ function ResetPage() {
     <AuthShell title="Set a new password" subtitle="Account recovery">
       <form onSubmit={onSubmit} className="space-y-3">
         <label className="block">
-          <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">New password</div>
-          <Input className="mt-1" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
+          <div className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+            New password
+          </div>
+          <Input
+            className="mt-1"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            minLength={8}
+          />
         </label>
-        <Button className="w-full" size="lg" disabled={loading}>{loading ? "Updating…" : "Update password"}</Button>
+        <Button className="w-full" size="lg" disabled={loading}>
+          {loading ? "Updating…" : "Update password"}
+        </Button>
       </form>
     </AuthShell>
   );

@@ -1,7 +1,12 @@
 export function bytes(n: number): string {
   if (n < 1024) return `${n} B`;
-  const units = ["KB","MB","GB","TB"]; let v = n; let i = -1;
-  do { v /= 1024; i++; } while (v >= 1024 && i < units.length - 1);
+  const units = ["KB", "MB", "GB", "TB"];
+  let v = n;
+  let i = -1;
+  do {
+    v /= 1024;
+    i++;
+  } while (v >= 1024 && i < units.length - 1);
   return `${v.toFixed(v >= 10 ? 0 : 1)} ${units[i]}`;
 }
 export function relTime(iso: string): string {
@@ -13,5 +18,9 @@ export function relTime(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 export function shortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }

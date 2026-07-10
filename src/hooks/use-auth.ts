@@ -15,8 +15,23 @@ export interface Profile {
 }
 
 export function useAuth() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [initialized, setInitialized] = useState(false);
+  const [session, setSession] = useState<Session | null>(() => {
+    if (typeof window !== "undefined" && localStorage.getItem("EVIDENCEOS_MODE") === "local_demo") {
+      const s = localStorage.getItem("EVIDENCEOS_SESSION");
+      if (s) {
+        try {
+          return JSON.parse(s);
+        } catch (e) {}
+      }
+    }
+    return null;
+  });
+  const [initialized, setInitialized] = useState(() => {
+    if (typeof window !== "undefined" && localStorage.getItem("EVIDENCEOS_MODE") === "local_demo") {
+      return true;
+    }
+    return false;
+  });
   const router = useRouter();
   const qc = useQueryClient();
 

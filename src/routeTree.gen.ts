@@ -13,17 +13,21 @@ import { Route as TimelineRouteImport } from './routes/timeline'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as StorageRouteImport } from './routes/storage'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SilenteyeRouteImport } from './routes/silenteye'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as QueueRouteImport } from './routes/queue'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as GraphRouteImport } from './routes/graph'
+import { Route as GeospatialRouteImport } from './routes/geospatial'
 import { Route as EvidenceRouteImport } from './routes/evidence'
 import { Route as DashboardRouteImport } from './routes/dashboard'
-import { Route as CasesRouteImport } from './routes/cases'
+import { Route as CommunicationRouteImport } from './routes/communication'
 import { Route as AuditRouteImport } from './routes/audit'
+import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CasesIndexRouteImport } from './routes/cases.index'
 import { Route as CasesCaseIdRouteImport } from './routes/cases.$caseId'
 import { Route as AuthVerifyRouteImport } from './routes/auth.verify'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
@@ -49,6 +53,11 @@ const StorageRoute = StorageRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SilenteyeRoute = SilenteyeRouteImport.update({
+  id: '/silenteye',
+  path: '/silenteye',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -81,6 +90,11 @@ const GraphRoute = GraphRouteImport.update({
   path: '/graph',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GeospatialRoute = GeospatialRouteImport.update({
+  id: '/geospatial',
+  path: '/geospatial',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EvidenceRoute = EvidenceRouteImport.update({
   id: '/evidence',
   path: '/evidence',
@@ -91,9 +105,9 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CasesRoute = CasesRouteImport.update({
-  id: '/cases',
-  path: '/cases',
+const CommunicationRoute = CommunicationRouteImport.update({
+  id: '/communication',
+  path: '/communication',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuditRoute = AuditRouteImport.update({
@@ -101,15 +115,25 @@ const AuditRoute = AuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AssistantRoute = AssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CasesIndexRoute = CasesIndexRouteImport.update({
+  id: '/cases/',
+  path: '/cases/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CasesCaseIdRoute = CasesCaseIdRouteImport.update({
-  id: '/$caseId',
-  path: '/$caseId',
-  getParentRoute: () => CasesRoute,
+  id: '/cases/$caseId',
+  path: '/cases/$caseId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthVerifyRoute = AuthVerifyRouteImport.update({
   id: '/auth/verify',
@@ -139,16 +163,19 @@ const AuthForgotRoute = AuthForgotRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/assistant': typeof AssistantRoute
   '/audit': typeof AuditRoute
-  '/cases': typeof CasesRouteWithChildren
+  '/communication': typeof CommunicationRoute
   '/dashboard': typeof DashboardRoute
   '/evidence': typeof EvidenceRoute
+  '/geospatial': typeof GeospatialRoute
   '/graph': typeof GraphRoute
   '/notifications': typeof NotificationsRoute
   '/queue': typeof QueueRoute
   '/reports': typeof ReportsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/silenteye': typeof SilenteyeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/storage': typeof StorageRoute
   '/tasks': typeof TasksRoute
@@ -159,19 +186,23 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/cases/$caseId': typeof CasesCaseIdRoute
+  '/cases/': typeof CasesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/assistant': typeof AssistantRoute
   '/audit': typeof AuditRoute
-  '/cases': typeof CasesRouteWithChildren
+  '/communication': typeof CommunicationRoute
   '/dashboard': typeof DashboardRoute
   '/evidence': typeof EvidenceRoute
+  '/geospatial': typeof GeospatialRoute
   '/graph': typeof GraphRoute
   '/notifications': typeof NotificationsRoute
   '/queue': typeof QueueRoute
   '/reports': typeof ReportsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/silenteye': typeof SilenteyeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/storage': typeof StorageRoute
   '/tasks': typeof TasksRoute
@@ -182,20 +213,24 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/cases/$caseId': typeof CasesCaseIdRoute
+  '/cases': typeof CasesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/assistant': typeof AssistantRoute
   '/audit': typeof AuditRoute
-  '/cases': typeof CasesRouteWithChildren
+  '/communication': typeof CommunicationRoute
   '/dashboard': typeof DashboardRoute
   '/evidence': typeof EvidenceRoute
+  '/geospatial': typeof GeospatialRoute
   '/graph': typeof GraphRoute
   '/notifications': typeof NotificationsRoute
   '/queue': typeof QueueRoute
   '/reports': typeof ReportsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
+  '/silenteye': typeof SilenteyeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/storage': typeof StorageRoute
   '/tasks': typeof TasksRoute
@@ -206,21 +241,25 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/cases/$caseId': typeof CasesCaseIdRoute
+  '/cases/': typeof CasesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/assistant'
     | '/audit'
-    | '/cases'
+    | '/communication'
     | '/dashboard'
     | '/evidence'
+    | '/geospatial'
     | '/graph'
     | '/notifications'
     | '/queue'
     | '/reports'
     | '/search'
     | '/settings'
+    | '/silenteye'
     | '/sitemap.xml'
     | '/storage'
     | '/tasks'
@@ -231,19 +270,23 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/verify'
     | '/cases/$caseId'
+    | '/cases/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/assistant'
     | '/audit'
-    | '/cases'
+    | '/communication'
     | '/dashboard'
     | '/evidence'
+    | '/geospatial'
     | '/graph'
     | '/notifications'
     | '/queue'
     | '/reports'
     | '/search'
     | '/settings'
+    | '/silenteye'
     | '/sitemap.xml'
     | '/storage'
     | '/tasks'
@@ -254,19 +297,23 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/verify'
     | '/cases/$caseId'
+    | '/cases'
   id:
     | '__root__'
     | '/'
+    | '/assistant'
     | '/audit'
-    | '/cases'
+    | '/communication'
     | '/dashboard'
     | '/evidence'
+    | '/geospatial'
     | '/graph'
     | '/notifications'
     | '/queue'
     | '/reports'
     | '/search'
     | '/settings'
+    | '/silenteye'
     | '/sitemap.xml'
     | '/storage'
     | '/tasks'
@@ -277,20 +324,24 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/verify'
     | '/cases/$caseId'
+    | '/cases/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AssistantRoute: typeof AssistantRoute
   AuditRoute: typeof AuditRoute
-  CasesRoute: typeof CasesRouteWithChildren
+  CommunicationRoute: typeof CommunicationRoute
   DashboardRoute: typeof DashboardRoute
   EvidenceRoute: typeof EvidenceRoute
+  GeospatialRoute: typeof GeospatialRoute
   GraphRoute: typeof GraphRoute
   NotificationsRoute: typeof NotificationsRoute
   QueueRoute: typeof QueueRoute
   ReportsRoute: typeof ReportsRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
+  SilenteyeRoute: typeof SilenteyeRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StorageRoute: typeof StorageRoute
   TasksRoute: typeof TasksRoute
@@ -300,6 +351,8 @@ export interface RootRouteChildren {
   AuthRegisterRoute: typeof AuthRegisterRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthVerifyRoute: typeof AuthVerifyRoute
+  CasesCaseIdRoute: typeof CasesCaseIdRoute
+  CasesIndexRoute: typeof CasesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -330,6 +383,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/silenteye': {
+      id: '/silenteye'
+      path: '/silenteye'
+      fullPath: '/silenteye'
+      preLoaderRoute: typeof SilenteyeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -374,6 +434,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GraphRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/geospatial': {
+      id: '/geospatial'
+      path: '/geospatial'
+      fullPath: '/geospatial'
+      preLoaderRoute: typeof GeospatialRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/evidence': {
       id: '/evidence'
       path: '/evidence'
@@ -388,11 +455,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/cases': {
-      id: '/cases'
-      path: '/cases'
-      fullPath: '/cases'
-      preLoaderRoute: typeof CasesRouteImport
+    '/communication': {
+      id: '/communication'
+      path: '/communication'
+      fullPath: '/communication'
+      preLoaderRoute: typeof CommunicationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/audit': {
@@ -402,6 +469,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/assistant': {
+      id: '/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AssistantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -409,12 +483,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cases/': {
+      id: '/cases/'
+      path: '/cases'
+      fullPath: '/cases/'
+      preLoaderRoute: typeof CasesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/cases/$caseId': {
       id: '/cases/$caseId'
-      path: '/$caseId'
+      path: '/cases/$caseId'
       fullPath: '/cases/$caseId'
       preLoaderRoute: typeof CasesCaseIdRouteImport
-      parentRoute: typeof CasesRoute
+      parentRoute: typeof rootRouteImport
     }
     '/auth/verify': {
       id: '/auth/verify'
@@ -454,28 +535,21 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface CasesRouteChildren {
-  CasesCaseIdRoute: typeof CasesCaseIdRoute
-}
-
-const CasesRouteChildren: CasesRouteChildren = {
-  CasesCaseIdRoute: CasesCaseIdRoute,
-}
-
-const CasesRouteWithChildren = CasesRoute._addFileChildren(CasesRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AssistantRoute: AssistantRoute,
   AuditRoute: AuditRoute,
-  CasesRoute: CasesRouteWithChildren,
+  CommunicationRoute: CommunicationRoute,
   DashboardRoute: DashboardRoute,
   EvidenceRoute: EvidenceRoute,
+  GeospatialRoute: GeospatialRoute,
   GraphRoute: GraphRoute,
   NotificationsRoute: NotificationsRoute,
   QueueRoute: QueueRoute,
   ReportsRoute: ReportsRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
+  SilenteyeRoute: SilenteyeRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StorageRoute: StorageRoute,
   TasksRoute: TasksRoute,
@@ -485,7 +559,19 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRegisterRoute: AuthRegisterRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthVerifyRoute: AuthVerifyRoute,
+  CasesCaseIdRoute: CasesCaseIdRoute,
+  CasesIndexRoute: CasesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

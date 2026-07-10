@@ -1,0 +1,125 @@
+{
+  "case": {
+    "title": "Case Zero: Operation Vanishing Ledger",
+    "description": "Investigation into unauthorized after-hours server room entry and ledger modification at Kavya Systems Pvt Ltd, involving Orion Logistics vehicles.",
+    "code": "CASE-ZERO",
+    "priority": "critical"
+  },
+  "entities": [
+    {
+      "id": "p-maya",
+      "kind": "person",
+      "label": "Maya Rao",
+      "meta": {
+        "role": "Lead Accountant, Kavya Systems",
+        "email": "maya.rao@kavyasystems.com"
+      }
+    },
+    {
+      "id": "p-arjun",
+      "kind": "person",
+      "label": "Arjun Mehta",
+      "meta": {
+        "role": "Operations Manager, Kavya Systems",
+        "email": "arjun.mehta@kavyasystems.com"
+      }
+    },
+    {
+      "id": "p-neel",
+      "kind": "person",
+      "label": "Neel Kapoor",
+      "meta": {
+        "role": "Logistics Liaison, Orion Logistics",
+        "email": "neel.kapoor@orionlogistics.com"
+      }
+    },
+    {
+      "id": "o-kavya",
+      "kind": "org",
+      "label": "Kavya Systems Pvt Ltd",
+      "meta": {
+        "sector": "Software & Consulting",
+        "hq": "Mumbai, India"
+      }
+    },
+    {
+      "id": "o-orion",
+      "kind": "org",
+      "label": "Orion Logistics",
+      "meta": {
+        "sector": "Freight & Supply Chain"
+      }
+    },
+    {
+      "id": "v-van",
+      "kind": "vehicle",
+      "label": "Orion Transit Van (MH-00-XX-0000)",
+      "meta": {
+        "owner": "Orion Logistics",
+        "plate": "MH-00-XX-0000"
+      }
+    },
+    {
+      "id": "l-server",
+      "kind": "location",
+      "label": "Main Server Room",
+      "meta": {
+        "building": "Kavya HQ Tower A",
+        "floor": "4th Floor"
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "id": "e-access-log",
+      "name": "access_log.csv",
+      "kind": "spreadsheet",
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": "timestamp,badge_id,actor,action,location\n2026-07-08 08:30:00,B-102,Arjun Mehta,entry,Main Lobby\n2026-07-08 19:30:00,B-105,Maya Rao,exit,Main Lobby\n2026-07-08 20:41:00,B-105,Maya Rao,entry,Main Server Room\n2026-07-08 21:15:00,B-105,Maya Rao,exit,Main Lobby"
+    },
+    {
+      "id": "e-email-export",
+      "name": "emails_export.json",
+      "kind": "email",
+      "hash": "8f307384d1134ec6a5d7ecf84177d6118d349372ef84177d6118d349372ef841",
+      "content": "[\n  {\n    \"sender\": \"maya.rao@kavyasystems.com\",\n    \"recipients\": [\"arjun.mehta@kavyasystems.com\"],\n    \"subject\": \"Leaving for the day\",\n    \"ts\": \"2026-07-08T19:45:00Z\",\n    \"body\": \"Hi Arjun, I've completed the audit. I am leaving the office now (around 19:30) and won't be back until tomorrow morning.\"\n  }\n]"
+    },
+    {
+      "id": "e-chat-export",
+      "name": "chats_export.json",
+      "kind": "email",
+      "hash": "249f3e496a7b3b9d0b6e927c34ef779a1d593026ad927c34ef779a1d593026ad",
+      "content": "[\n  {\n    \"sender\": \"neel.kapoor@orionlogistics.com\",\n    \"recipients\": [\"maya.rao@kavyasystems.com\"],\n    \"ts\": \"2026-07-08T20:25:00Z\",\n    \"body\": \"The ledger needs to be cleared. Meet me at the server entry. I'll be in vehicle MH-00-XX-0000.\"\n  },\n  {\n    \"sender\": \"maya.rao@kavyasystems.com\",\n    \"recipients\": [\"neel.kapoor@orionlogistics.com\"],\n    \"ts\": \"2026-07-08T20:30:00Z\",\n    \"body\": \"Understood. I am heading back in. Keep the engine running.\"\n  }\n]"
+    },
+    {
+      "id": "e-memo-pdf",
+      "name": "Financial_Ledger_Memo.pdf",
+      "kind": "pdf",
+      "hash": "7f339276fd69e6b4d32aa6c38b25e1bb3f9b2d35c1ba32c4a969fbbd8291f09c",
+      "content": "MEMORANDUM\nTo: Financial Compliance\nFrom: Arjun Mehta\nDate: 2026-07-08 17:00:00\nSubject: Invoice Adjustment verification\nBalance adjusted by $500,000 for Orion Logistics, referencing vehicle plate MH-00-XX-0000."
+    },
+    {
+      "id": "e-cctv-log",
+      "name": "server_room_cctv.mp4",
+      "kind": "video",
+      "hash": "9d4949a2a7cf8f40776b25e1b212f8e910243cf5429ef84177d6118d349372ef",
+      "content": "",
+      "metadata": {
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "duration_seconds": 60,
+        "frame_count": 1800,
+        "keyframes": [
+          {
+            "frame_index": 120,
+            "timestamp": 4.0,
+            "is_scene_change": true,
+            "difference_score": 0.92,
+            "thumbnail_base64": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAAPAA8BAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA="
+          }
+        ]
+      }
+    }
+  ]
+}
