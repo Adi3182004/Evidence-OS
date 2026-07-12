@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
+import { evidenceOs } from "@/integrations/evidence-os";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth/login")({
@@ -29,7 +29,7 @@ function LoginPage() {
   }
 
   async function onGoogle() {
-    const result = await lovable.auth.signInWithOAuth("google", {
+    const result = await evidenceOs.auth.signInWithOAuth("google", {
       redirect_uri: window.location.origin,
     });
     if (result.error) toast.error("Google sign-in failed");
@@ -72,33 +72,6 @@ function LoginPage() {
       <Button type="button" variant="outline" className="w-full" size="lg" onClick={onGoogle}>
         <GoogleGlyph /> Continue with Google
       </Button>
-      <div className="mt-4 pt-2 border-t border-border/50">
-        <Button
-          type="button"
-          variant="secondary"
-          className="w-full bg-indigo-950/40 hover:bg-indigo-900/40 text-indigo-300 border border-indigo-500/30 font-medium"
-          size="lg"
-          onClick={() => {
-            const mockSession = {
-              access_token: "mock-local-demo-token",
-              user: {
-                id: "00000000-0000-0000-0000-000000000000",
-                email: "analyst@evidenceos.demo",
-                user_metadata: {
-                  display_name: "Aarav Mehta",
-                  role: "Senior Investigation Analyst",
-                  organization: "EvidenceOS Demo Lab",
-                },
-              },
-            };
-            localStorage.setItem("EVIDENCEOS_MODE", "local_demo");
-            localStorage.setItem("EVIDENCEOS_SESSION", JSON.stringify(mockSession));
-            window.location.href = "/cases/c0667b6f-d73c-4304-ac54-e416682019d9";
-          }}
-        >
-          <Shield className="mr-2 h-4 w-4 text-indigo-400" /> Launch Recruiter Local Demo
-        </Button>
-      </div>
       <div className="mt-6 text-center text-xs text-muted-foreground">
         No account?{" "}
         <Link to="/auth/register" className="text-primary hover:underline">
@@ -146,10 +119,10 @@ export function AuthShell({
       <div className="hidden flex-col justify-between border-r border-border bg-surface-1/40 p-10 lg:flex">
         <div className="flex items-center gap-2.5">
           <div
-            className="flex h-9 w-9 items-center justify-center rounded-md"
-            style={{ background: "var(--gradient-primary)", boxShadow: "var(--glow-primary)" }}
+            className="flex h-9 w-9 items-center justify-center rounded-md overflow-hidden"
+            style={{ background: "transparent" }}
           >
-            <Shield className="h-4 w-4 text-background" strokeWidth={2.5} />
+            <img src="/logo.png" alt="EvidenceOS" className="h-9 w-9 object-contain" />
           </div>
           <div>
             <div className="text-sm font-semibold tracking-tight">EVIDENCE OS</div>

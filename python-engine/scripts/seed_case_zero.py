@@ -147,6 +147,128 @@ def generate_pdf(path: str, title: str):
     with open(path, "wb") as f:
         f.write(pdf_content)
 
+def seed_detections_for_case_zero(db, case_id, evidence_map):
+    print(f"Seeding detections for Case Zero ({case_id})...")
+    try:
+        db.table("detections").delete().eq("case_id", case_id).execute()
+    except Exception:
+        pass
+    
+    req_keys = ["e-hallway-frame", "e-intruder-badge", "e-cctv-video"]
+    for k in req_keys:
+        if k not in evidence_map:
+            print(f"[*] Skipping Case Zero detections: missing evidence key '{k}'")
+            return
+
+    detections = [
+        {
+            "id": get_uuid(f"{case_id}-det-hallway-1"),
+            "case_id": case_id,
+            "evidence_id": evidence_map["e-hallway-frame"],
+            "kind": "face",
+            "label": "Person A",
+            "confidence": 0.85,
+            "bbox": json.dumps({"x": 0.12, "y": 0.25, "w": 0.08, "h": 0.15}),
+            "created_at": "2026-07-09T08:00:00Z"
+        },
+        {
+            "id": get_uuid(f"{case_id}-det-hallway-2"),
+            "case_id": case_id,
+            "evidence_id": evidence_map["e-hallway-frame"],
+            "kind": "object",
+            "label": "Backpack",
+            "confidence": 0.92,
+            "bbox": json.dumps({"x": 0.15, "y": 0.35, "w": 0.1, "h": 0.2}),
+            "created_at": "2026-07-09T08:00:00Z"
+        },
+        {
+            "id": get_uuid(f"{case_id}-det-badge-1"),
+            "case_id": case_id,
+            "evidence_id": evidence_map["e-intruder-badge"],
+            "kind": "object",
+            "label": "Access Card",
+            "confidence": 0.95,
+            "bbox": json.dumps({"x": 0.45, "y": 0.5, "w": 0.05, "h": 0.08}),
+            "created_at": "2026-07-09T08:00:00Z"
+        },
+        {
+            "id": get_uuid(f"{case_id}-det-video-1"),
+            "case_id": case_id,
+            "evidence_id": evidence_map["e-cctv-video"],
+            "kind": "face",
+            "label": "Maya Rao",
+            "confidence": 0.98,
+            "bbox": json.dumps({"x": 0.3, "y": 0.2, "w": 0.08, "h": 0.12}),
+            "created_at": "2026-07-09T08:00:00Z"
+        },
+        {
+            "id": get_uuid(f"{case_id}-det-video-2"),
+            "case_id": case_id,
+            "evidence_id": evidence_map["e-cctv-video"],
+            "kind": "license_plate",
+            "label": "MH-00-XX-0000",
+            "confidence": 0.96,
+            "bbox": json.dumps({"x": 0.7, "y": 0.8, "w": 0.15, "h": 0.06}),
+            "created_at": "2026-07-09T08:00:00Z"
+        }
+    ]
+    for det in detections:
+        try:
+            db.table("detections").insert(det).execute()
+        except Exception as e:
+            print(f"[*] Error inserting detection {det['id']}: {e}")
+
+def seed_detections_for_case_two(db, case_id, evidence_map):
+    print(f"Seeding detections for Case 2 ({case_id})...")
+    try:
+        db.table("detections").delete().eq("case_id", case_id).execute()
+    except Exception:
+        pass
+
+    req_keys = ["e-dock-frame", "e-delivery-truck", "e-dock-video"]
+    for k in req_keys:
+        if k not in evidence_map:
+            print(f"[*] Skipping Case 2 detections: missing evidence key '{k}'")
+            return
+
+    detections = [
+        {
+            "id": get_uuid(f"{case_id}-det-dock-1"),
+            "case_id": case_id,
+            "evidence_id": evidence_map["e-dock-frame"],
+            "kind": "object",
+            "label": "Gate B",
+            "confidence": 0.91,
+            "bbox": json.dumps({"x": 0.2, "y": 0.1, "w": 0.3, "h": 0.5}),
+            "created_at": "2026-07-09T08:00:00Z"
+        },
+        {
+            "id": get_uuid(f"{case_id}-det-truck-1"),
+            "case_id": case_id,
+            "evidence_id": evidence_map["e-delivery-truck"],
+            "kind": "license_plate",
+            "label": "MH-06-EF-9012",
+            "confidence": 0.97,
+            "bbox": json.dumps({"x": 0.4, "y": 0.7, "w": 0.2, "h": 0.08}),
+            "created_at": "2026-07-09T08:00:00Z"
+        },
+        {
+            "id": get_uuid(f"{case_id}-det-dockvideo-1"),
+            "case_id": case_id,
+            "evidence_id": evidence_map["e-dock-video"],
+            "kind": "face",
+            "label": "Dev Singh",
+            "confidence": 0.94,
+            "bbox": json.dumps({"x": 0.25, "y": 0.3, "w": 0.08, "h": 0.12}),
+            "created_at": "2026-07-09T08:00:00Z"
+        }
+    ]
+    for det in detections:
+        try:
+            db.table("detections").insert(det).execute()
+        except Exception as e:
+            print(f"[*] Error inserting detection {det['id']}: {e}")
+
 def seed_case_zero(db=None, dry_run=False):
     if db is None:
         db = get_supabase()
@@ -462,6 +584,11 @@ def seed_case_zero(db=None, dry_run=False):
                     "confidence": 1.0
                 }).execute()
 
+        try:
+            seed_detections_for_case_zero(db, case_id, evidence_map)
+        except Exception as e:
+            print(f"[*] Failed to seed Case Zero detections in test path: {e}")
+
         print(f"Successfully seeded Case Zero! Case UUID: {case_id}")
         return case_id
 
@@ -644,6 +771,11 @@ def seed_case_zero(db=None, dry_run=False):
                 "confidence": 1.0
             }).execute()
 
+    try:
+        seed_detections_for_case_zero(db, case_id, evidence_map)
+    except Exception as e:
+        print(f"[*] Failed to seed Case Zero detections: {e}")
+
     print(f"Successfully seeded Case Zero! Case UUID: {case_id}")
     
     # 2. Seed Case 2, 3, and 4
@@ -738,8 +870,13 @@ def seed_case_two_nightfall(db, user_id):
             "recipients": ["dev.singh@orion.com" if i % 2 == 0 else "diya.patel@orion.com"],
             "channel": "chat",
             "ts": f"2026-07-08T20:2{i}:00Z",
-            "message_text": f"Suspicious night movement alert message #{i}"
+             "message_text": f"Suspicious night movement alert message #{i}"
         }).execute()
+
+    try:
+        seed_detections_for_case_two(db, case_id, evidence_map)
+    except Exception as e:
+        print(f"[*] Failed to seed Case 2 detections: {e}")
 
 def seed_case_three_papertrail(db, user_id):
     case_id = "c0667b6f-d73c-4304-ac54-e416682019d1"

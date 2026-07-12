@@ -274,6 +274,23 @@ class SQLiteInvestigationRepository(InvestigationRepository):
                 organization TEXT,
                 created_at TEXT
             );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS detections (
+                id TEXT PRIMARY KEY,
+                case_id TEXT,
+                evidence_id TEXT,
+                kind TEXT,
+                label TEXT,
+                confidence REAL,
+                bbox TEXT,
+                linked_entity_id TEXT,
+                linked_entity_type TEXT,
+                metadata TEXT,
+                created_at TEXT,
+                FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE,
+                FOREIGN KEY (evidence_id) REFERENCES evidence(id) ON DELETE CASCADE
+            );
             """
         ]
         with self._get_connection() as conn:

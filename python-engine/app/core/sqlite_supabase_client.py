@@ -21,6 +21,7 @@ class SQLitePostgrestBuilder:
         self._not_conditions = {}
         self._is_conditions = {}
         self._in_conditions = {}
+        self._or_condition = None
         self._insert_data = None
         self._update_data = None
         self._delete_flag = False
@@ -40,6 +41,10 @@ class SQLitePostgrestBuilder:
 
     def is_(self, column: str, value: Any):
         self._is_conditions[column] = value
+        return self
+
+    def or_(self, filter_str: str):
+        self._or_condition = filter_str
         return self
 
     # Tables known to have an updated_at column in the SQLite schema
@@ -134,17 +139,22 @@ class SQLitePostgrestBuilder:
 
             # 2. UPDATE OPERATION
             if self._update_data is not None:
+                # Get actual columns of self.table_name dynamically
+                cursor.execute(f"PRAGMA table_info({self.table_name})")
+                real_cols = {r[1] for r in cursor.fetchall()}
+                
                 # Resolve where clause
-                where_clauses, where_vals = self._build_where()
+                where_clauses, where_vals = self._build_where(real_cols)
                 set_clauses = []
                 set_vals = []
                 update_copy = self._update_data.copy()
                 for key, val in update_copy.items():
-                    set_clauses.append(f"{key} = ?")
-                    if isinstance(val, (dict, list)):
-                        set_vals.append(json.dumps(val))
-                    else:
-                        set_vals.append(val)
+                    if key in real_cols:
+                        set_clauses.append(f"{key} = ?")
+                        if isinstance(val, (dict, list)):
+                            set_vals.append(json.dumps(val))
+                        else:
+                            set_vals.append(val)
                 
                 query = f"UPDATE {self.table_name} SET {','.join(set_clauses)}"
                 if where_clauses:
@@ -156,7 +166,10 @@ class SQLitePostgrestBuilder:
 
             # 3. DELETE OPERATION
             if self._delete_flag:
-                where_clauses, where_vals = self._build_where()
+                cursor.execute(f"PRAGMA table_info({self.table_name})")
+                real_cols = {r[1] for r in cursor.fetchall()}
+                
+                where_clauses, where_vals = self._build_where(real_cols)
                 query = f"DELETE FROM {self.table_name}"
                 if where_clauses:
                     query += f" WHERE {' AND '.join(where_clauses)}"
@@ -165,8 +178,40 @@ class SQLitePostgrestBuilder:
                 return SQLiteExecuteResult([])
 
             # 4. SELECT OPERATION
-            query = f"SELECT {self._select_cols} FROM {self.table_name}"
-            where_clauses, where_vals = self._build_where()
+            # Get actual columns of self.table_name dynamically
+            cursor.execute(f"PRAGMA table_info({self.table_name})")
+            real_cols = {r[1] for r in cursor.fetchall()}
+
+            # Parse relation joins in select_cols
+            select_cols = self._select_cols
+            joins = []
+            import re
+            
+            # Simple parser for relation select e.g. "*, cases(code, title)" or "cases(code)"
+            relation_matches = re.findall(r"(\w+)\(([^)]+)\)", select_cols)
+            for rel, fields_str in relation_matches:
+                fields = [f.strip() for f in fields_str.split(",")]
+                fk = "case_id" if rel == "cases" else ("evidence_id" if rel == "evidence" else f"{rel}_id")
+                joins.append({"relation": rel, "fields": fields, "fk": fk})
+                # Remove from SQL select columns string
+                select_cols = re.sub(r",?\s*\w+\([^)]+\)", "", select_cols)
+            
+            if select_cols.strip() == "*":
+                query_select = "*"
+            else:
+                parts = [p.strip() for p in select_cols.split(",")]
+                final_parts = []
+                for p in parts:
+                    if not p:
+                        continue
+                    if p in real_cols:
+                        final_parts.append(p)
+                    else:
+                        final_parts.append(f"NULL AS {p}")
+                query_select = ",".join(final_parts) if final_parts else "*"
+
+            query = f"SELECT {query_select} FROM {self.table_name}"
+            where_clauses, where_vals = self._build_where(real_cols)
             if where_clauses:
                 query += f" WHERE {' AND '.join(where_clauses)}"
             if self._order_by:
@@ -178,6 +223,44 @@ class SQLitePostgrestBuilder:
             rows = cursor.fetchall()
             deserialized = [self._deserialize_row(dict(r)) for r in rows]
             
+            # Populate joins
+            for join in joins:
+                rel_table = join["relation"]
+                fields = join["fields"]
+                fk_col = join["fk"]
+                
+                for row in deserialized:
+                    fk_val = row.get(fk_col)
+                    if fk_val:
+                        try:
+                            rel_cursor = conn.cursor()
+                            # Verify table exists
+                            rel_cursor.execute(f"SELECT name FROM sqlite_master WHERE type='table' AND name='{rel_table}'")
+                            if rel_cursor.fetchone():
+                                # Check fields in relation table
+                                rel_cursor.execute(f"PRAGMA table_info({rel_table})")
+                                rel_real_cols = {r[1] for r in rel_cursor.fetchall()}
+                                rel_select_parts = []
+                                for f in fields:
+                                    if f in rel_real_cols:
+                                        rel_select_parts.append(f)
+                                    else:
+                                        rel_select_parts.append(f"NULL AS {f}")
+                                
+                                rel_select = ",".join(rel_select_parts)
+                                rel_cursor.execute(f"SELECT {rel_select} FROM {rel_table} WHERE id = ?", (fk_val,))
+                                rel_row = rel_cursor.fetchone()
+                                if rel_row:
+                                    row[rel_table] = dict(rel_row)
+                                else:
+                                    row[rel_table] = None
+                            else:
+                                row[rel_table] = None
+                        except Exception:
+                            row[rel_table] = None
+                    else:
+                         row[rel_table] = None
+
             if self._single_flag:
                 return SQLiteExecuteResult(deserialized[0] if deserialized else None)
             return SQLiteExecuteResult(deserialized)
@@ -187,22 +270,56 @@ class SQLitePostgrestBuilder:
         finally:
             conn.close()
 
-    def _build_where(self):
+    def _build_where(self, real_cols):
         clauses = []
         vals = []
         for k, v in self._eq_conditions.items():
-            clauses.append(f"{k} = ?")
-            vals.append(v)
-        for k, v in self._is_conditions.items():
-            if v is None:
-                clauses.append(f"{k} IS NULL")
-            else:
+            if k in real_cols:
                 clauses.append(f"{k} = ?")
                 vals.append(v)
+        for k, v in self._is_conditions.items():
+            if k in real_cols:
+                if v is None:
+                    clauses.append(f"{k} IS NULL")
+                else:
+                    clauses.append(f"{k} = ?")
+                    vals.append(v)
         for k, v in self._in_conditions.items():
-            placeholders = ",".join(["?"] * len(v))
-            clauses.append(f"{k} IN ({placeholders})")
-            vals.extend(v)
+            if k in real_cols:
+                placeholders = ",".join(["?"] * len(v))
+                clauses.append(f"{k} IN ({placeholders})")
+                vals.extend(v)
+
+        # Parse Postgrest OR filter if present
+        if self._or_condition:
+            or_parts = self._or_condition.strip("()").split(",")
+            or_clauses = []
+            for part in or_parts:
+                part = part.strip()
+                if not part:
+                    continue
+                col = None
+                op = None
+                val = None
+                
+                for possible_op in [".ilike.", ".like.", ".eq."]:
+                    if possible_op in part:
+                        col, val = part.split(possible_op, 1)
+                        op = possible_op
+                        break
+                
+                if col and op and col in real_cols:
+                    val = val.strip('"\'')
+                    if op in [".ilike.", ".like."]:
+                        val = val.replace("%", "")
+                        or_clauses.append(f"{col} LIKE ?")
+                        vals.append(f"%{val}%")
+                    elif op == ".eq.":
+                        or_clauses.append(f"{col} = ?")
+                        vals.append(val)
+            if or_clauses:
+                clauses.append(f"({' OR '.join(or_clauses)})")
+                
         return clauses, vals
 
     def _deserialize_row(self, row: Dict[str, Any]) -> Dict[str, Any]:

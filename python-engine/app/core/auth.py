@@ -13,6 +13,53 @@ from app.core.supabase_client import get_supabase
 
 security = HTTPBearer(auto_error=False)
 
+import hmac
+import hashlib
+import time
+
+DEMO_SECRET_KEY = b"evidenceos-demo-secret-key-123-xyz"
+
+def generate_local_demo_token(user_id: str) -> str:
+    # Expire in 7 days
+    expiry = int(time.time()) + 7 * 24 * 3600
+    msg = f"{user_id}:{expiry}"
+    sig = hmac.new(DEMO_SECRET_KEY, msg.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"demo:{user_id}:{expiry}:{sig}"
+
+def verify_local_demo_token(token: str) -> Dict[str, Any] | None:
+    try:
+        if not token or not token.startswith("demo:"):
+            return None
+        parts = token.split(":")
+        if len(parts) != 4:
+            return None
+        _, user_id, expiry_str, sig = parts
+        expiry = int(expiry_str)
+        if time.time() < 0 or time.time() > expiry:
+            return None # Expired
+        
+        # Verify signature
+        expected_msg = f"{user_id}:{expiry}"
+        expected_sig = hmac.new(DEMO_SECRET_KEY, expected_msg.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected_sig):
+            return None
+            
+        # Get user details from SQLite local_auth_users table
+        from app.core.supabase_client import get_supabase
+        db = get_supabase()
+        res = db.table("local_auth_users").select("*").eq("id", user_id).execute()
+        if not res.data:
+            return None
+        user = res.data[0]
+        return {
+            "id": user.get("id"),
+            "email": user.get("email"),
+            "role": "authenticated"
+        }
+    except Exception as e:
+        print(f"[EVIDENCE OS] Token verification error: {e}")
+        return None
+
 # Token prefix or specific token for testing offline
 MOCK_TEST_USER = {
     "id": "00000000-0000-0000-0000-000000000000",
@@ -26,11 +73,30 @@ async def get_current_user(
     request: Request = None
 ) -> Dict[str, Any]:
     """
-    FastAPI dependency to authenticate the Supabase user token.
-    Calls Supabase Auth /user endpoint directly to verify signature and fetch profile.
+    FastAPI dependency to authenticate the Supabase user token or verify the signed HMAC token in local_demo mode.
     """
     if settings.EVIDENCEOS_MODE == "local_demo":
-        return MOCK_TEST_USER
+        token = None
+        if credentials and credentials.credentials:
+            token = credentials.credentials
+        elif request:
+            auth_header = request.headers.get("Authorization")
+            if auth_header and auth_header.lower().startswith("bearer "):
+                token = auth_header.split(" ")[1]
+        
+        if not token:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Not authenticated. Missing session credentials.",
+            )
+        
+        user_data = verify_local_demo_token(token)
+        if not user_data:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or forged session token.",
+            )
+        return user_data
 
     if request:
         auth_header = request.headers.get("Authorization")

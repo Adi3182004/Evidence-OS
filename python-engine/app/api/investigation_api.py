@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from typing import Dict, Any, List, Optional
 from pydantic import BaseModel
 
-from app.core.auth import get_current_user, CaseAccessVerifier
+from app.core.auth import get_current_user, CaseAccessVerifier, generate_local_demo_token, verify_local_demo_token
 from app.core.supabase_client import get_user_supabase
 from app.services.investigation_orchestrator import InvestigationOrchestrator
 from scripts.seed_case_zero import seed_case_zero
@@ -454,6 +454,22 @@ async def download_report_endpoint(filename: str):
         media_type, _ = mimetypes.guess_type(evidence_file_path)
         if not media_type:
             media_type = "application/octet-stream"
+        
+        try:
+            with open(evidence_file_path, "rb") as f:
+                header = f.read(4)
+                if header == b"\x1a\x45\xdf\xa3":
+                    media_type = "video/webm"
+        except Exception:
+            pass
+        
+        is_media = any(kind in media_type for kind in ["video", "audio", "image", "pdf"])
+        if is_media:
+            return FileResponse(
+                evidence_file_path,
+                media_type=media_type,
+                content_disposition_type="inline"
+            )
         return FileResponse(evidence_file_path, media_type=media_type, filename=os.path.basename(filename))
         
     raise HTTPException(status_code=404, detail=f"File not found: {filename}")
@@ -462,14 +478,30 @@ class QueryPayload(BaseModel):
     table: str
     select: str = "*"
     eq: Optional[Dict[str, Any]] = None
+    in_: Optional[Dict[str, List[Any]]] = None
     order: Optional[str] = None
     limit: Optional[int] = None
     single: bool = False
+    or_: Optional[str] = None
+
+    model_config = {
+        "populate_by_name": True,
+        "protected_namespaces": (),
+    }
+
+    # Custom init to handle 'or' and 'in' keys from incoming JSON
+    def __init__(self, **data: Any):
+        if "or" in data:
+            data["or_"] = data.pop("or")
+        if "in" in data:
+            data["in_"] = data.pop("in")
+        super().__init__(**data)
 
 @router.post("/query", summary="Execute query against local SQLite in local demo mode.")
 async def query_sqlite_endpoint(
     payload: QueryPayload,
-    request: Request
+    request: Request,
+    user: Dict[str, Any] = Depends(get_current_user)
 ):
     """
     Query endpoint to route frontend table selects to local SQLite database in demo mode.
@@ -485,6 +517,11 @@ async def query_sqlite_endpoint(
         if payload.eq:
             for k, v in payload.eq.items():
                 builder = builder.eq(k, v)
+        if payload.in_:
+            for k, v in payload.in_.items():
+                builder = builder.in_(k, v)
+        if payload.or_:
+            builder = builder.or_(payload.or_)
         if payload.order:
             descending = False
             col = payload.order
@@ -557,10 +594,13 @@ async def local_auth_login(payload: LoginRequest):
             detail="Invalid credentials. Password verification failed."
         )
         
+    user_id = user.get("id")
+    access_token = generate_local_demo_token(user_id)
+    
     return {
         "data": {
             "user": {
-                "id": user.get("id"),
+                "id": user_id,
                 "email": user.get("email"),
                 "user_metadata": {
                     "display_name": user.get("display_name"),
@@ -569,9 +609,9 @@ async def local_auth_login(payload: LoginRequest):
                 }
             },
             "session": {
-                "access_token": "mock-local-demo-token",
+                "access_token": access_token,
                 "user": {
-                    "id": user.get("id"),
+                    "id": user_id,
                     "email": user.get("email"),
                     "user_metadata": {
                         "display_name": user.get("display_name"),
@@ -592,6 +632,7 @@ async def local_auth_signup(payload: SignupRequest):
         )
     import hashlib
     import uuid
+    import os
     from app.core.supabase_client import get_supabase
     db = get_supabase()
     
@@ -631,6 +672,8 @@ async def local_auth_signup(payload: SignupRequest):
     except Exception:
         pass
         
+    access_token = generate_local_demo_token(user_uuid)
+    
     return {
         "data": {
             "user": {
@@ -643,7 +686,7 @@ async def local_auth_signup(payload: SignupRequest):
                 }
             },
             "session": {
-                "access_token": "mock-local-demo-token",
+                "access_token": access_token,
                 "user": {
                     "id": user_uuid,
                     "email": payload.email,
@@ -651,6 +694,61 @@ async def local_auth_signup(payload: SignupRequest):
                         "display_name": payload.display_name,
                         "role": "Recruiter Test",
                         "organization": payload.organization
+                    }
+                }
+            }
+        }
+    }
+
+@auth_router.post("/verify", summary="Verify local demo session token")
+@auth_router.get("/verify", summary="Verify local demo session token")
+async def local_auth_verify(request: Request):
+    if settings.EVIDENCEOS_MODE != "local_demo":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Auth proxy routing is only permitted in local_demo mode"
+        )
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.lower().startswith("bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="No authorization header or invalid format"
+        )
+    token = auth_header.split(" ")[1]
+    
+    user_data = verify_local_demo_token(token)
+    if not user_data:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or forged session token"
+        )
+        
+    # Get profile details from db
+    from app.core.supabase_client import get_supabase
+    db = get_supabase()
+    res = db.table("local_auth_users").select("*").eq("id", user_data["id"]).execute()
+    user = res.data[0] if res.data else {}
+    
+    return {
+        "data": {
+            "user": {
+                "id": user_data["id"],
+                "email": user_data["email"],
+                "user_metadata": {
+                    "display_name": user.get("display_name", "Demo User"),
+                    "role": "Senior Investigation Analyst" if "analyst" in user_data["email"] else "Recruiter Test",
+                    "organization": user.get("organization", "Evidence OS")
+                }
+            },
+            "session": {
+                "access_token": token,
+                "user": {
+                    "id": user_data["id"],
+                    "email": user_data["email"],
+                    "user_metadata": {
+                        "display_name": user.get("display_name", "Demo User"),
+                        "role": "Senior Investigation Analyst" if "analyst" in user_data["email"] else "Recruiter Test",
+                        "organization": user.get("organization", "Evidence OS")
                     }
                 }
             }

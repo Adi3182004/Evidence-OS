@@ -10,7 +10,6 @@ import {
   CheckSquare,
   Bell,
   Settings,
-  Shield,
   Activity,
   Boxes,
   HardDrive,
@@ -106,10 +105,9 @@ export function AppSidebar() {
       <SidebarHeader className="border-b border-sidebar-border">
         <div className="flex items-center gap-2.5 px-2 py-1.5">
           <div
-            className="relative flex h-8 w-8 items-center justify-center rounded-md shrink-0"
-            style={{ background: "var(--gradient-primary)", boxShadow: "var(--glow-primary)" }}
+            className="relative flex h-8 w-8 items-center justify-center rounded-md shrink-0 overflow-hidden"
           >
-            <Shield className="h-4 w-4 text-background" strokeWidth={2.5} />
+            <img src="/logo.png" alt="EvidenceOS" className="h-8 w-8 object-contain" />
           </div>
           {!collapsed && (
             <div className="min-w-0">

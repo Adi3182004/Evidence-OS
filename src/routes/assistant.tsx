@@ -174,8 +174,8 @@ async function callAiAssistant(
   let answer = "";
   const sources: Source[] = [];
 
-  const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
-  const key = import.meta.env.VITE_LOVABLE_API_KEY ?? "";
+  const GATEWAY = "https://ai.gateway.evidence-os.dev/v1/chat/completions";
+  const key = import.meta.env.VITE_EVIDENCEOS_API_KEY ?? "";
 
   if (key) {
     try {

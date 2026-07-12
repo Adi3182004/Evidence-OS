@@ -2,14 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-const GATEWAY_CHAT = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const GATEWAY_STT = "https://ai.gateway.lovable.dev/v1/audio/transcriptions";
+const GATEWAY_CHAT = "https://ai.gateway.evidence-os.dev/v1/chat/completions";
+const GATEWAY_STT = "https://ai.gateway.evidence-os.dev/v1/audio/transcriptions";
 const MODEL = "google/gemini-3-flash-preview";
 const STT_MODEL = "openai/gpt-4o-mini-transcribe";
 
 async function callAi(system: string, user: string, expectJson = false): Promise<string> {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("LOVABLE_API_KEY not configured");
+  const key = process.env.EVIDENCE_OS_API_KEY;
+  if (!key) throw new Error("EVIDENCE_OS_API_KEY not configured");
   const body: any = {
     model: MODEL,
     messages: [
@@ -37,8 +37,8 @@ async function callAiVision(
   imageDataUrl: string,
   expectJson = false,
 ): Promise<string> {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("LOVABLE_API_KEY not configured");
+  const key = process.env.EVIDENCE_OS_API_KEY;
+  if (!key) throw new Error("EVIDENCE_OS_API_KEY not configured");
   const body: any = {
     model: MODEL,
     messages: [
@@ -236,7 +236,7 @@ export const ocrEvidence = createServerFn({ method: "POST" })
       );
     } else {
       // PDF / document via file part
-      const key = process.env.LOVABLE_API_KEY!;
+      const key = process.env.EVIDENCE_OS_API_KEY!;
       const res = await fetch(GATEWAY_CHAT, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
@@ -292,7 +292,7 @@ export const transcribeEvidence = createServerFn({ method: "POST" })
     const { data: file, error } = await supabase.storage.from("evidence").download(e.storage_path);
     if (error || !file) throw new Error("Could not fetch file from storage");
 
-    const key = process.env.LOVABLE_API_KEY!;
+    const key = process.env.EVIDENCE_OS_API_KEY!;
     const form = new FormData();
     form.append("model", STT_MODEL);
     form.append("file", file, e.name);
@@ -607,12 +607,12 @@ export const generateReportPdf = createServerFn({ method: "POST" })
 
 // ============ PHASE 6 — ADVANCED AI ============
 
-const GATEWAY_EMBED = "https://ai.gateway.lovable.dev/v1/embeddings";
+const GATEWAY_EMBED = "https://ai.gateway.evidence-os.dev/v1/embeddings";
 const EMBED_MODEL = "openai/text-embedding-3-small"; // 1536 dims
 
 async function embed(input: string): Promise<number[]> {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("LOVABLE_API_KEY not configured");
+  const key = process.env.EVIDENCE_OS_API_KEY;
+  if (!key) throw new Error("EVIDENCE_OS_API_KEY not configured");
   const res = await fetch(GATEWAY_EMBED, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },

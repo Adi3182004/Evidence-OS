@@ -41,7 +41,7 @@ function createSupabaseClient() {
       ...(!SUPABASE_URL ? ["SUPABASE_URL"] : []),
       ...(!SUPABASE_PUBLISHABLE_KEY ? ["SUPABASE_PUBLISHABLE_KEY"] : []),
     ];
-    const message = `Missing Supabase environment variable(s): ${missing.join(", ")}. Connect Supabase in Lovable Cloud.`;
+    const message = `Missing Supabase environment variable(s): ${missing.join(", ")}. Connect Supabase in EvidenceOS Cloud.`;
     console.error(`[Supabase] ${message}`);
     throw new Error(message);
   }
@@ -62,10 +62,12 @@ class MockPostgrestBuilder {
   private table: string;
   private selectCols: string = "*";
   private eqConditions: Record<string, unknown> = {};
+  private inConditions: Record<string, unknown[]> = {};
   private orderCol: string | null = null;
   private limitCount: number | null = null;
   private isSingle: boolean = false;
   private method: string = "SELECT";
+  private orFilters: string | null = null;
 
   constructor(table: string) {
     this.table = table;
@@ -93,6 +95,16 @@ class MockPostgrestBuilder {
 
   eq(col: string, val: unknown) {
     this.eqConditions[col] = val;
+    return this;
+  }
+
+  in(col: string, vals: unknown[]) {
+    this.inConditions[col] = vals;
+    return this;
+  }
+
+  or(filters: string) {
+    this.orFilters = filters;
     return this;
   }
 
@@ -126,18 +138,33 @@ class MockPostgrestBuilder {
       const error: unknown = null;
 
       if (this.method === "SELECT") {
+        const sessionStr =
+          typeof window !== "undefined" ? localStorage.getItem("EVIDENCEOS_SESSION") : null;
+        let token = "";
+        if (sessionStr) {
+          try {
+            const parsed = JSON.parse(sessionStr);
+            token = parsed?.access_token || "";
+          } catch (e) {}
+        }
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+        };
+        if (token) {
+          headers["Authorization"] = `Bearer ${token}`;
+        }
         const response = await fetch("http://localhost:8000/api/v1/investigation/query", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers,
           body: JSON.stringify({
             table: this.table,
             select: this.selectCols,
             eq: this.eqConditions,
+            in: Object.keys(this.inConditions).length > 0 ? this.inConditions : undefined,
             order: this.orderCol,
             limit: this.limitCount,
             single: this.isSingle,
+            or: this.orFilters,
           }),
         });
 
@@ -161,7 +188,17 @@ class MockPostgrestBuilder {
   }
 }
 
-let authChangeCallback: any = null;
+const authChangeCallbacks = new Set<any>();
+
+function triggerAuthChange(event: string, session: any) {
+  authChangeCallbacks.forEach((cb) => {
+    try {
+      cb(event, session);
+    } catch (e) {
+      console.error("Error in auth callback:", e);
+    }
+  });
+}
 
 const mockAuth = {
   async getSession() {
@@ -188,20 +225,24 @@ const mockAuth = {
     return { data: { user: null }, error: null };
   },
   onAuthStateChange(callback: any) {
-    authChangeCallback = callback;
-    if (typeof window !== "undefined" && callback) {
-      const sessionStr = localStorage.getItem("EVIDENCEOS_SESSION");
-      if (sessionStr) {
-        try {
-          callback("SIGNED_IN", JSON.parse(sessionStr));
-        } catch (e) {}
+    if (callback) {
+      authChangeCallbacks.add(callback);
+      if (typeof window !== "undefined") {
+        const sessionStr = localStorage.getItem("EVIDENCEOS_SESSION");
+        if (sessionStr) {
+          try {
+            callback("SIGNED_IN", JSON.parse(sessionStr));
+          } catch (e) {}
+        }
       }
     }
     return {
       data: {
         subscription: {
           unsubscribe() {
-            authChangeCallback = null;
+            if (callback) {
+              authChangeCallbacks.delete(callback);
+            }
           },
         },
       },
@@ -218,18 +259,22 @@ const mockAuth = {
       console.log("LOGIN API RESP:", JSON.stringify(resData));
       if (!response.ok) {
         console.log("LOGIN API ERROR STATUS");
-        return { data: { user: null, session: null }, error: { message: resData.detail || "Authentication failed." } };
+        return {
+          data: { user: null, session: null },
+          error: { message: resData.detail || "Authentication failed." },
+        };
       }
       if (typeof window !== "undefined") {
         localStorage.setItem("EVIDENCEOS_SESSION", JSON.stringify(resData.data.session));
       }
-      console.log("authChangeCallback status:", !!authChangeCallback);
-      if (authChangeCallback) {
-        authChangeCallback("SIGNED_IN", resData.data.session);
-      }
+      console.log("authChangeCallbacks size:", authChangeCallbacks.size);
+      triggerAuthChange("SIGNED_IN", resData.data.session);
       return { data: resData.data, error: null };
     } catch (e: any) {
-      return { data: { user: null, session: null }, error: { message: "Auth server unreachable: " + e.message } };
+      return {
+        data: { user: null, session: null },
+        error: { message: "Auth server unreachable: " + e.message },
+      };
     }
   },
   async signUp({ email, password, options }: { email: string; password?: string; options?: any }) {
@@ -246,17 +291,21 @@ const mockAuth = {
       });
       const resData = await response.json();
       if (!response.ok) {
-        return { data: { user: null, session: null }, error: { message: resData.detail || "Signup failed." } };
+        return {
+          data: { user: null, session: null },
+          error: { message: resData.detail || "Signup failed." },
+        };
       }
       if (typeof window !== "undefined") {
         localStorage.setItem("EVIDENCEOS_SESSION", JSON.stringify(resData.data.session));
       }
-      if (authChangeCallback) {
-        authChangeCallback("SIGNED_IN", resData.data.session);
-      }
+      triggerAuthChange("SIGNED_IN", resData.data.session);
       return { data: resData.data, error: null };
     } catch (e: any) {
-      return { data: { user: null, session: null }, error: { message: "Auth server unreachable: " + e.message } };
+      return {
+        data: { user: null, session: null },
+        error: { message: "Auth server unreachable: " + e.message },
+      };
     }
   },
   async signOut() {
@@ -264,9 +313,7 @@ const mockAuth = {
       localStorage.removeItem("EVIDENCEOS_MODE");
       localStorage.removeItem("EVIDENCEOS_SESSION");
     }
-    if (authChangeCallback) {
-      authChangeCallback("SIGNED_OUT", null);
-    }
+    triggerAuthChange("SIGNED_OUT", null);
     return { error: null };
   },
 };
@@ -290,9 +337,10 @@ const mockStorage = {
 
 const unifiedAuth = new Proxy({} as typeof mockAuth, {
   get(target, prop, receiver) {
-    const isDemo = typeof window !== "undefined" && localStorage.getItem("EVIDENCEOS_MODE") === "local_demo";
+    const isDemo =
+      typeof window !== "undefined" && localStorage.getItem("EVIDENCEOS_MODE") === "local_demo";
     const activeAuth = isDemo ? mockAuth : (_supabase || (_supabase = createSupabaseClient())).auth;
-    
+
     if (prop === "onAuthStateChange") {
       return (callback: any) => {
         const mockSub = mockAuth.onAuthStateChange(callback);
@@ -301,21 +349,21 @@ const unifiedAuth = new Proxy({} as typeof mockAuth, {
           const realAuth = (_supabase || (_supabase = createSupabaseClient())).auth;
           realSub = realAuth.onAuthStateChange(callback);
         } catch (e) {}
-        
+
         return {
           data: {
             subscription: {
               unsubscribe() {
                 mockSub.data.subscription.unsubscribe();
                 realSub.data.subscription.unsubscribe();
-              }
-            }
-          }
+              },
+            },
+          },
         };
       };
     }
     return Reflect.get(activeAuth, prop, receiver);
-  }
+  },
 });
 
 const mockSupabaseClient = {
