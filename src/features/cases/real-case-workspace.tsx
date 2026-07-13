@@ -445,7 +445,7 @@ function EvidenceTab({ caseId }: { caseId: string }) {
           </thead>
           <tbody className="divide-y divide-border">
             {evidence.map((e) => (
-              <tr key={e.id} className="hover:bg-surface-1/60">
+              <tr key={e.id} onClick={() => setViewer(e)} className="hover:bg-surface-1/60 cursor-pointer">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
                     <FileText className="h-3.5 w-3.5 text-muted-foreground" />
@@ -483,7 +483,7 @@ function EvidenceTab({ caseId }: { caseId: string }) {
                   <RelTime iso={e.created_at} />
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <div className="flex justify-end gap-1">
+                  <div className="flex justify-end gap-1" onClick={(ev) => ev.stopPropagation()}>
                     <Button
                       size="sm"
                       variant="ghost"
