@@ -54,7 +54,17 @@ function MediaViewerBody({ evidence }: { evidence: EvidenceRow }) {
   const qc = useQueryClient();
   const [url, setUrl] = useState<string | null>(null);
   const [urlErr, setUrlErr] = useState<string | null>(null);
+  const [fileText, setFileText] = useState<string | null>(null);
+  const [loadingText, setLoadingText] = useState(false);
   const key = ["annotations", evidence.id] as const;
+
+  const isCsv = evidence.name.endsWith(".csv") || evidence.kind === "spreadsheet";
+  const isJson = evidence.name.endsWith(".json");
+  const isText =
+    evidence.name.endsWith(".txt") ||
+    evidence.name.endsWith(".log") ||
+    (evidence.kind === "document" && !evidence.name.endsWith(".pdf"));
+  const needsTextFetch = isCsv || isJson || isText;
 
   useEffect(() => {
     let alive = true;
@@ -62,9 +72,30 @@ function MediaViewerBody({ evidence }: { evidence: EvidenceRow }) {
       setUrlErr("No file attached");
       return;
     }
+    setFileText(null);
     signedEvidenceUrl(evidence.storage_path, 900)
       .then((u) => {
-        if (alive) setUrl(u);
+        if (alive) {
+          setUrl(u);
+          if (needsTextFetch) {
+            setLoadingText(true);
+            fetch(u)
+              .then((r) => r.text())
+              .then((t) => {
+                if (alive) {
+                  setFileText(t);
+                  setLoadingText(false);
+                }
+              })
+              .catch((err) => {
+                if (alive) {
+                  console.error(err);
+                  setUrlErr("Failed to load file contents");
+                  setLoadingText(false);
+                }
+              });
+          }
+        }
       })
       .catch((e) => {
         if (alive) setUrlErr(e?.message ?? "Failed to load");
@@ -72,7 +103,7 @@ function MediaViewerBody({ evidence }: { evidence: EvidenceRow }) {
     return () => {
       alive = false;
     };
-  }, [evidence.id, evidence.storage_path]);
+  }, [evidence.id, evidence.storage_path, needsTextFetch]);
 
   const { data: annotations = [] } = useQuery({
     queryKey: key,
@@ -119,7 +150,7 @@ function MediaViewerBody({ evidence }: { evidence: EvidenceRow }) {
           </DialogTitle>
         </DialogHeader>
         <div className="relative flex-1 overflow-hidden">
-          {!url && !urlErr && (
+          {((!url && !urlErr) || loadingText) && (
             <div className="flex h-full items-center justify-center text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
             </div>
@@ -129,7 +160,7 @@ function MediaViewerBody({ evidence }: { evidence: EvidenceRow }) {
               {urlErr}
             </div>
           )}
-          {url &&
+          {!loadingText && url &&
             (evidence.kind === "image" ? (
               <ImageStage
                 url={url}
@@ -172,8 +203,12 @@ function MediaViewerBody({ evidence }: { evidence: EvidenceRow }) {
                   })
                 }
               />
-            ) : evidence.kind === "pdf" ? (
+            ) : evidence.kind === "pdf" || evidence.name.endsWith(".pdf") ? (
               <PdfStage url={url} />
+            ) : isCsv && fileText ? (
+              <CsvStage text={fileText} />
+            ) : (isJson || isText) && fileText ? (
+              <JsonStage text={fileText} isJson={isJson} />
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
                 <div className="mono text-xs uppercase tracking-wider">Preview not available</div>
@@ -656,6 +691,74 @@ function AudioStage({
             ))}
         </div>
       </GlassCard>
+    </div>
+  );
+}
+
+// ---------- CSV stage ----------
+function CsvStage({ text }: { text: string }) {
+  const rows = useMemo(() => {
+    return text
+      .split("\n")
+      .map((line) => line.split(","))
+      .filter((r) => r.length > 1 || (r[0] !== undefined && r[0] !== ""));
+  }, [text]);
+
+  if (rows.length === 0) {
+    return (
+      <div className="flex h-full items-center justify-center text-muted-foreground">
+        Empty spreadsheet
+      </div>
+    );
+  }
+
+  const headers = rows[0];
+  const dataRows = rows.slice(1);
+
+  return (
+    <div className="h-full w-full overflow-auto p-4 bg-background scrollbar-thin">
+      <table className="w-full min-w-[500px] border-collapse text-left text-xs text-foreground">
+        <thead>
+          <tr className="border-b border-border bg-surface-2/50 font-semibold">
+            {headers.map((h, i) => (
+              <th key={i} className="p-3 text-muted-foreground uppercase tracking-wider mono text-[10px]">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {dataRows.map((row, ri) => (
+            <tr key={ri} className="border-b border-border hover:bg-surface-2/20">
+              {row.map((cell, ci) => (
+                <td key={ci} className="p-3 font-mono text-[11px] leading-relaxed break-all">
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ---------- JSON/Text stage ----------
+function JsonStage({ text, isJson }: { text: string; isJson: boolean }) {
+  const formatted = useMemo(() => {
+    if (!isJson) return text;
+    try {
+      return JSON.stringify(JSON.parse(text), null, 2);
+    } catch {
+      return text;
+    }
+  }, [text, isJson]);
+
+  return (
+    <div className="h-full w-full overflow-auto p-4 bg-background scrollbar-thin">
+      <pre className="font-mono text-xs text-foreground whitespace-pre-wrap leading-relaxed select-all">
+        {formatted}
+      </pre>
     </div>
   );
 }

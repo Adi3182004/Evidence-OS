@@ -27,14 +27,17 @@ def generate_synthetic_cctv_video(video_path: str):
     import cv2
     import numpy as np
     
-    print(f"[*] Generating synthetic demo video at {video_path}")
+    # We will write as .webm using VP80 codec first, then rename it to .mp4
+    # This works around the absence of OpenH264 on Windows and provides browser-playable video!
+    temp_webm_path = video_path + ".webm"
+    print(f"[*] Generating synthetic demo video at {temp_webm_path}")
     os.makedirs(os.path.dirname(video_path), exist_ok=True)
     
     width = 320
     height = 240
     fps = 10.0
-    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-    writer = cv2.VideoWriter(video_path, fourcc, fps, (width, height))
+    fourcc = cv2.VideoWriter_fourcc(*"VP80")
+    writer = cv2.VideoWriter(temp_webm_path, fourcc, fps, (width, height))
     
     try:
         # Generate 100 frames (10 seconds)
@@ -74,7 +77,12 @@ def generate_synthetic_cctv_video(video_path: str):
             writer.write(frame)
     finally:
         writer.release()
-        print(f"[+] Synthetic demo video generated successfully! Size: {os.path.getsize(video_path)} bytes")
+    
+    if os.path.exists(temp_webm_path):
+        if os.path.exists(video_path):
+            os.remove(video_path)
+        os.rename(temp_webm_path, video_path)
+        print(f"[+] Synthetic demo video generated and renamed successfully! Size: {os.path.getsize(video_path)} bytes")
 
 def get_uuid(key: str) -> str:
     import hashlib
@@ -101,13 +109,44 @@ def generate_wav(path: str):
         f.setnchannels(1)
         f.setsampwidth(2)
         f.setframerate(8000)
-        for i in range(4000): # 0.5 sec
-            f.writeframesraw(struct.pack("<h", int(10000 * math.sin(2 * math.pi * 440 * i / 8000))))
+        # Generate 5 seconds of audio (40,000 frames) instead of 0.5 seconds
+        for i in range(40000):
+            # Complex double tone sequence for a realistic "radio alert/voicemail beep" sound
+            freq = 440 + 220 * math.sin(2 * math.pi * 2 * i / 8000)
+            val = int(10000 * math.sin(2 * math.pi * freq * i / 8000))
+            f.writeframesraw(struct.pack("<h", val))
 
 def generate_pdf(path: str, title: str):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    title_escaped = title.replace("(", "\\(").replace(")", "\\)")
-    stream_content = f"BT\n/F1 12 Tf\n72 712 Td\n({title_escaped}) Tj\nET".encode("ascii", "ignore")
+    # Generate multi-line layout content for realistic document presentation
+    lines = [
+        "EVIDENCE OS - CASE EVIDENCE FILE",
+        "========================================",
+        f"Subject: {title}",
+        "Security Classification: Confidential / Secret",
+        "Integrity Status: SHA-256 Hash Verified",
+        "Audit Status: Chain of Custody Maintained",
+        "========================================",
+        "Forensic Log Summary:",
+        "This file contains records and data compiled for the active investigation.",
+        "Any unauthorized duplication or viewing is strictly prohibited under",
+        "EvidenceOS corporate compliance guidelines.",
+        "",
+        "Investigator Notes:",
+        "- Incident details match log entries and timestamps.",
+        "- Visual detections resolved to known suspects.",
+        "- Balance adjustments match document descriptions."
+    ]
+    
+    stream_parts = ["BT", "/F1 12 Tf", "72 720 Td"]
+    for i, line in enumerate(lines):
+        escaped = line.replace("(", "\\(").replace(")", "\\)")
+        if i > 0:
+            stream_parts.append("0 -18 Td")
+        stream_parts.append(f"({escaped}) Tj")
+    stream_parts.append("ET")
+    
+    stream_content = "\n".join(stream_parts).encode("ascii", "ignore")
     stream_len = len(stream_content)
     
     pdf_content = (
@@ -154,7 +193,7 @@ def seed_detections_for_case_zero(db, case_id, evidence_map):
     except Exception:
         pass
     
-    req_keys = ["e-hallway-frame", "e-intruder-badge", "e-cctv-video"]
+    req_keys = ["e-hallway-frame", "e-intruder-badge", "e-cctv-log"]
     for k in req_keys:
         if k not in evidence_map:
             print(f"[*] Skipping Case Zero detections: missing evidence key '{k}'")
@@ -194,7 +233,7 @@ def seed_detections_for_case_zero(db, case_id, evidence_map):
         {
             "id": get_uuid(f"{case_id}-det-video-1"),
             "case_id": case_id,
-            "evidence_id": evidence_map["e-cctv-video"],
+            "evidence_id": evidence_map["e-cctv-log"],
             "kind": "face",
             "label": "Maya Rao",
             "confidence": 0.98,
@@ -204,7 +243,7 @@ def seed_detections_for_case_zero(db, case_id, evidence_map):
         {
             "id": get_uuid(f"{case_id}-det-video-2"),
             "case_id": case_id,
-            "evidence_id": evidence_map["e-cctv-video"],
+            "evidence_id": evidence_map["e-cctv-log"],
             "kind": "license_plate",
             "label": "MH-00-XX-0000",
             "confidence": 0.96,
