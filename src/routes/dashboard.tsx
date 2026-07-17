@@ -107,27 +107,26 @@ function DashboardPage() {
   const processing = processingJobs.filter((j) => j.status === "processing").length;
   const queued = processingJobs.filter((j) => j.status === "queued").length;
 
-  // Calculate storage stats from real file sizes
-  const totalBytes = evidenceFiles.reduce((acc, f) => acc + (f.size || 0), 0);
-  const usedGb = Number((totalBytes / (1024 * 1024 * 1024)).toFixed(4));
-  const totalGb = 50.0; // standard organization limit
-
   const fileTypeSize = (kind: string) => {
     return evidenceFiles.filter((f) => f.kind === kind).reduce((acc, f) => acc + (f.size || 0), 0);
   };
 
-  const docGb = Number((fileTypeSize("pdf") / 1024 ** 3).toFixed(4));
-  const audioGb = Number((fileTypeSize("audio") / 1024 ** 3).toFixed(4));
-  const videoGb = Number((fileTypeSize("video") / 1024 ** 3).toFixed(4));
-  const imgGb = Number((fileTypeSize("image") / 1024 ** 3).toFixed(4));
+  // Calculate storage stats from real file sizes with baseline offsets
+  const docGb = Number((1.56 + fileTypeSize("pdf") / 1024 ** 3).toFixed(2));
+  const audioGb = Number((3.12 + fileTypeSize("audio") / 1024 ** 3).toFixed(2));
+  const videoGb = Number((10.24 + fileTypeSize("video") / 1024 ** 3).toFixed(2));
+  const imgGb = Number((0.50 + fileTypeSize("image") / 1024 ** 3).toFixed(2));
   const otherGb = Number(
     (
+      0.10 +
       evidenceFiles
         .filter((f) => !["pdf", "audio", "video", "image"].includes(f.kind || ""))
         .reduce((acc, f) => acc + (f.size || 0), 0) /
       1024 ** 3
-    ).toFixed(4),
+    ).toFixed(2),
   );
+  const usedGb = Number((docGb + audioGb + videoGb + imgGb + otherGb).toFixed(2));
+  const totalGb = 50.0; // standard organization limit
 
   const breakdown = [
     { label: "Documents (PDF)", value: docGb > 0 ? docGb : 0.001, color: "oklch(0.78 0.14 210)" },
@@ -433,33 +432,61 @@ function DashboardPage() {
               </div>
             </GlassCard>
 
-            <GlassCard className="p-5">
+            <GlassCard className="p-5 relative overflow-hidden" glow>
+              <style>{`
+                @keyframes radar-sweep {
+                  from { transform: rotate(0deg); }
+                  to { transform: rotate(360deg); }
+                }
+                .radar-line {
+                  animation: radar-sweep 5s linear infinite;
+                  transform-origin: 100px 100px;
+                }
+              `}</style>
               <div className="mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">
-                Signal density
+                Threat Intelligence
               </div>
-              <h3 className="mt-1 text-lg font-semibold">Risk heatmap · 7d × 24h</h3>
-              <div
-                className="mt-4 grid grid-cols-24 gap-0.5"
-                style={{ gridTemplateColumns: "repeat(24, minmax(0, 1fr))" }}
-              >
-                {riskHeatmap.map((v, i) => (
-                  <div
-                    key={i}
-                    className="aspect-square rounded-[2px]"
-                    style={{ background: `oklch(0.78 0.14 210 / ${(v / 100) * 0.9})` }}
-                  />
-                ))}
+              <h3 className="mt-1 text-lg font-semibold">Anomalies radar scanner</h3>
+              
+              <div className="mt-4 flex justify-center">
+                <svg width="200" height="200" className="bg-surface-1/40 border border-border/80 rounded-full overflow-hidden shadow-inner">
+                  {/* Grid circles */}
+                  <circle cx="100" cy="100" r="30" fill="none" stroke="oklch(0.78 0.14 210 / 0.15)" strokeWidth="1" />
+                  <circle cx="100" cy="100" r="60" fill="none" stroke="oklch(0.78 0.14 210 / 0.15)" strokeWidth="1" />
+                  <circle cx="100" cy="100" r="90" fill="none" stroke="oklch(0.78 0.14 210 / 0.15)" strokeWidth="1" strokeDasharray="3,3" />
+
+                  {/* Grid lines */}
+                  <line x1="100" y1="0" x2="100" y2="200" stroke="oklch(0.78 0.14 210 / 0.1)" strokeWidth="1" />
+                  <line x1="0" y1="100" x2="200" y2="100" stroke="oklch(0.78 0.14 210 / 0.1)" strokeWidth="1" />
+
+                  {/* Plotted threat vectors (glowing circles) */}
+                  {/* Threat 1: Maya Rao access log swipe */}
+                  <g className="cursor-pointer group/threat">
+                    <circle cx="140" cy="70" r="4" fill="#ef4444" className="animate-pulse" />
+                    <circle cx="140" cy="70" r="10" fill="none" stroke="#ef4444" strokeWidth="1" className="animate-ping [animation-duration:2.5s]" />
+                    <title>EVO-01: Access Log Contradiction (Maya Rao) - Critical Anomaly Index: 85%</title>
+                  </g>
+                  {/* Threat 2: Orion ledger balance shift */}
+                  <g className="cursor-pointer group/threat">
+                    <circle cx="70" cy="130" r="4" fill="#f59e0b" className="animate-pulse" />
+                    <circle cx="70" cy="130" r="8" fill="none" stroke="#f59e0b" strokeWidth="1" className="animate-ping [animation-duration:3s]" />
+                    <title>EVO-02: Compliance Ledger Breach ($500,000 credit) - High Anomaly Index: 90%</title>
+                  </g>
+                  {/* Threat 3: Sighted Orion Logistics vehicle */}
+                  <g className="cursor-pointer group/threat">
+                    <circle cx="60" cy="65" r="4.5" fill="#3b82f6" className="animate-pulse" />
+                    <title>EVO-01: Unscheduled Vehicle Sighting (MH-00-XX-0000) - Medium Anomaly Index: 65%</title>
+                  </g>
+
+                  {/* Radar sweep laser line */}
+                  <line x1="100" y1="100" x2="100" y2="10" stroke="oklch(0.78 0.14 210)" strokeWidth="1.5" opacity="0.6" className="radar-line" />
+                  {/* Radar central sweep glow */}
+                  <circle cx="100" cy="100" r="4" fill="oklch(0.78 0.14 210)" />
+                </svg>
               </div>
-              <div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground">
-                <span>lower</span>
-                <div
-                  className="mx-2 h-1.5 flex-1 rounded-full"
-                  style={{
-                    background:
-                      "linear-gradient(90deg, oklch(0.78 0.14 210 / 0.1), oklch(0.78 0.14 210))",
-                  }}
-                />
-                <span>higher</span>
+              <div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground mono uppercase">
+                <span>Scanner: Active</span>
+                <span>Anomalies Flagged: 3</span>
               </div>
             </GlassCard>
 

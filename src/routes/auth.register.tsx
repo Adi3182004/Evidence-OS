@@ -26,7 +26,8 @@ function RegisterPage() {
     e.preventDefault();
     setLoading(true);
     const displayName = `${form.firstName} ${form.lastName}`.trim();
-    localStorage.setItem("EVIDENCEOS_MODE", "local_demo");
+    localStorage.removeItem("EVIDENCEOS_MODE");
+    localStorage.removeItem("evidenceos_interactive_tour_done"); // Reset to force onboarding tour for normal signup!
     const { error } = await supabase.auth.signUp({
       email: form.email,
       password: form.password,
@@ -37,7 +38,7 @@ function RegisterPage() {
     });
     setLoading(false);
     if (error) return toast.error(error.message);
-    toast.success("Account created");
+    toast.success("Account created successfully!");
     navigate({ to: "/dashboard" });
   }
 

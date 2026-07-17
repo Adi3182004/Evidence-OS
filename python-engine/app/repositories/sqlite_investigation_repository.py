@@ -87,6 +87,8 @@ class SQLiteInvestigationRepository(InvestigationRepository):
                 ts TEXT,
                 message_text TEXT,
                 subject TEXT,
+                duration TEXT,
+                audio_url TEXT,
                 created_at TEXT,
                 FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE,
                 FOREIGN KEY (evidence_id) REFERENCES evidence(id) ON DELETE CASCADE
@@ -290,6 +292,29 @@ class SQLiteInvestigationRepository(InvestigationRepository):
                 created_at TEXT,
                 FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE,
                 FOREIGN KEY (evidence_id) REFERENCES evidence(id) ON DELETE CASCADE
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS audit_log (
+                id TEXT PRIMARY KEY,
+                actor_id TEXT,
+                verb TEXT,
+                target TEXT,
+                case_id TEXT,
+                metadata TEXT, -- JSON text
+                created_at TEXT
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS notifications (
+                id TEXT PRIMARY KEY,
+                user_id TEXT,
+                kind TEXT,
+                title TEXT,
+                body TEXT,
+                case_id TEXT,
+                read INTEGER DEFAULT 0, -- boolean 0/1
+                created_at TEXT
             );
             """
         ]

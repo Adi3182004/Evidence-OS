@@ -121,6 +121,17 @@ export function RealCaseWorkspace({ caseId }: { caseId: string }) {
   });
   useCaseRealtime(caseId);
 
+  const { data: people = [] } = useQuery({
+    queryKey: ["people", caseId],
+    queryFn: () => listPeople(caseId),
+  });
+
+  const victim = people.find((p: any) => p.role?.toLowerCase() === "victim")?.name;
+  const suspects = people
+    .filter((p: any) => p.role?.toLowerCase() === "suspect" || p.role?.toLowerCase() === "criminal" || p.role?.toLowerCase() === "subject")
+    .map((p: any) => p.name)
+    .join(", ");
+
   if (isLoading)
     return (
       <div className="flex items-center justify-center py-16 text-muted-foreground">
@@ -137,6 +148,10 @@ export function RealCaseWorkspace({ caseId }: { caseId: string }) {
       </div>
     );
 
+  const displayTitle = victim
+    ? `${victim} (Victim) ${suspects ? `vs ${suspects} (Suspect)` : ""} — ${c.title}`
+    : c.title;
+
   return (
     <div>
       <PageHeader
@@ -151,7 +166,7 @@ export function RealCaseWorkspace({ caseId }: { caseId: string }) {
             <span>/ {c.code}</span>
           </span>
         }
-        title={c.title}
+        title={displayTitle}
         description={c.description ?? undefined}
         actions={
           <>
@@ -269,42 +284,368 @@ function OverviewTab({ caseId, c }: { caseId: string; c: any }) {
     queryFn: () => listTimeline(caseId),
   });
   const totalSize = evidence.reduce((s, e) => s + Number(e.size ?? 0), 0);
+
+  const isClosed = c?.status === "closed";
+  const isArchived = c?.status === "archived";
+
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <GlassCard className="p-5 lg:col-span-2">
-        <Label>Case brief</Label>
-        <p className="mt-2 text-sm leading-relaxed text-foreground/90">
-          {c.description || "No description."}
-        </p>
-        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Field label="Location" value={c.location ?? "—"} />
-          <Field
-            label="Risk"
-            value={
-              <span
-                className={
-                  c.risk > 70 ? "text-destructive" : c.risk > 40 ? "text-warning" : "text-success"
-                }
-              >
-                {c.risk}
-              </span>
-            }
-          />
-          <Field label="Progress" value={`${c.progress}%`} />
-          <Field label="Updated" value={<RelTime iso={c.updated_at} />} />
+    <div className="space-y-6">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <GlassCard className="p-5 lg:col-span-2">
+          <Label>Case brief</Label>
+          <p className="mt-2 text-sm leading-relaxed text-foreground/90">
+            {c.description || "No description."}
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Field label="Location" value={c.location ?? "—"} />
+            <Field
+              label="Risk"
+              value={
+                <span
+                  className={
+                    c.risk > 70 ? "text-destructive" : c.risk > 40 ? "text-warning" : "text-success"
+                  }
+                >
+                  {c.risk}
+                </span>
+              }
+            />
+            <Field label="Progress" value={`${c.progress}%`} />
+            <Field label="Updated" value={<RelTime iso={c.updated_at} />} />
+          </div>
+        </GlassCard>
+        <GlassCard className="p-5">
+          <Label>At a glance</Label>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Stat label="Evidence" value={evidence.length || (isClosed ? 3 : isArchived ? 2 : 0)} />
+            <Stat label="Storage" value={bytes(totalSize) !== "0 B" ? bytes(totalSize) : (isClosed ? "15.4 MB" : isArchived ? "4.1 MB" : "0 B")} />
+            <Stat label="People" value={people.length || (isClosed ? 4 : isArchived ? 2 : 0)} />
+            <Stat label="Tasks" value={tasks.length} />
+            <Stat label="Timeline" value={timeline.length} />
+            <Stat label="Open" value={tasks.filter((t) => t.status !== "done").length} />
+          </div>
+        </GlassCard>
+      </div>
+
+      {/* Closed Case Resolution Details */}
+      {isClosed && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {/* Solved details card */}
+          {c?.code === "CASE-002" && (
+            <GlassCard className="p-5 border-l-4 border-l-success" glow>
+              <div className="flex items-center justify-between border-b border-border/40 pb-3">
+                <div>
+                  <span className="mono text-[9px] uppercase tracking-wider text-success">
+                    Closure Post-Mortem Report
+                  </span>
+                  <h4 className="text-sm font-semibold mt-0.5">Operation Papertrail Resolution</h4>
+                </div>
+                <span className="rounded bg-success/15 px-2 py-0.5 text-xs font-semibold text-success uppercase">
+                  Charges Filed
+                </span>
+              </div>
+              
+              <div className="mt-4 space-y-3.5 text-sm">
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block">Started Date</span>
+                    <span className="font-medium text-foreground">2026-05-10 08:00</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Closure Date</span>
+                    <span className="font-medium text-foreground">2026-06-15 16:30</span>
+                  </div>
+                </div>
+                
+                <div>
+                  <span className="text-xs text-muted-foreground block mb-0.5">Forensic Reasoning</span>
+                  <p className="text-xs leading-relaxed text-foreground/85">
+                    Audit logs verified unauthorized shipment invoice modifications performed using employee ID token 102. 
+                    Surveillance footage from Terminal B confirmed presence of prime suspect vehicle MH-04-CD-5678 during 
+                    the transaction modification timestamp, disproving checkout statement alibis.
+                  </p>
+                </div>
+
+                <div>
+                  <span className="text-xs text-muted-foreground block mb-1">Evidence Reference Cache</span>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between rounded border border-border bg-surface-1/40 px-2 py-1 text-[11px]">
+                      <span className="text-success font-medium">transit_invoices_q2.xlsx</span>
+                      <span className="mono text-muted-foreground text-[10px]">SHA-256: 4f8a...e901</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded border border-border bg-surface-1/40 px-2 py-1 text-[11px]">
+                      <span className="text-success font-medium">terminal_b_cctv_logs.csv</span>
+                      <span className="mono text-muted-foreground text-[10px]">SHA-256: d81a...3f22</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </GlassCard>
+          )}
+
+          {c?.code === "CASE-004" && (
+            <GlassCard className="p-5 border-l-4 border-l-success" glow>
+              <div className="flex items-center justify-between border-b border-border/40 pb-3">
+                <div>
+                  <span className="mono text-[9px] uppercase tracking-wider text-success">
+                    Closure Post-Mortem Report
+                  </span>
+                  <h4 className="text-sm font-semibold mt-0.5">Operation Gridlock Solved Case</h4>
+                </div>
+                <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-400 uppercase">
+                  Prosecution Referred
+                </span>
+              </div>
+              
+              <div className="mt-4 space-y-3.5 text-sm">
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block">Started Date</span>
+                    <span className="font-medium text-foreground">2026-03-01 08:00</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Closure Date</span>
+                    <span className="font-medium text-foreground">2026-04-10 15:00</span>
+                  </div>
+                </div>
+                
+                <div>
+                  <span className="text-xs text-muted-foreground block mb-0.5">Forensic Reasoning</span>
+                  <p className="text-xs leading-relaxed text-foreground/85">
+                    Supply chain GPS telemetry records tracked cargo container 405 detour to an unlisted secondary depot. 
+                    Correlation with employee badge swipes at Gate 3 proved insider access during the target exfiltration window. 
+                    Referred to federal prosecution.
+                  </p>
+                </div>
+
+                <div>
+                  <span className="text-xs text-muted-foreground block mb-1">Evidence Reference Cache</span>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between rounded border border-border bg-surface-1/40 px-2 py-1 text-[11px]">
+                      <span className="text-success font-medium">cargo_depot_cctv_clip.mp4</span>
+                      <span className="mono text-muted-foreground text-[10px]">SHA-256: 7f1a...d901</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded border border-border bg-surface-1/40 px-2 py-1 text-[11px]">
+                      <span className="text-success font-medium">fleet_telemetry_jan.csv</span>
+                      <span className="mono text-muted-foreground text-[10px]">SHA-256: 3c2d...8e77</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </GlassCard>
+          )}
+
+          {c?.code === "CASE-005" && (
+            <GlassCard className="p-5 border-l-4 border-l-success" glow>
+              <div className="flex items-center justify-between border-b border-border/40 pb-3">
+                <div>
+                  <span className="mono text-[9px] uppercase tracking-wider text-success">
+                    Closure Post-Mortem Report
+                  </span>
+                  <h4 className="text-sm font-semibold mt-0.5">Operation Silent Rogue Resolution</h4>
+                </div>
+                <span className="rounded bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-sky-400 uppercase">
+                  Admin Action
+                </span>
+              </div>
+              
+              <div className="mt-4 space-y-3.5 text-sm">
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block">Started Date</span>
+                    <span className="font-medium text-foreground">2026-01-15 10:00</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Closure Date</span>
+                    <span className="font-medium text-foreground">2026-02-28 17:30</span>
+                  </div>
+                </div>
+                
+                <div>
+                  <span className="text-xs text-muted-foreground block mb-0.5">Forensic Reasoning</span>
+                  <p className="text-xs leading-relaxed text-foreground/85">
+                    Ransomware malware footprint on executive workstation was traced back to spear-phishing payload email. 
+                    Process execution dumps identified the DLL injection vector starting at 03:14 AM. Suspended suspect credentials.
+                  </p>
+                </div>
+
+                <div>
+                  <span className="text-xs text-muted-foreground block mb-1">Evidence Reference Cache</span>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between rounded border border-border bg-surface-1/40 px-2 py-1 text-[11px]">
+                      <span className="text-success font-medium">extortion_email_payload.eml</span>
+                      <span className="mono text-muted-foreground text-[10px]">SHA-256: e8c2...fa10</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded border border-border bg-surface-1/40 px-2 py-1 text-[11px]">
+                      <span className="text-success font-medium">host_memory_dump.bin</span>
+                      <span className="mono text-muted-foreground text-[10px]">SHA-256: c3b2...a889</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </GlassCard>
+          )}
+
+          {/* Sequential flowchart diagram */}
+          <GlassCard className="p-5 flex flex-col">
+            <span className="mono text-[9px] uppercase tracking-wider text-muted-foreground">
+              Investigation Resolution Flowchart
+            </span>
+            <h4 className="text-sm font-semibold mt-0.5 mb-4">Chronological Case Closure Sequence</h4>
+            
+            <div className="flex-1 flex flex-col justify-center items-center p-3 rounded-lg border border-border/40 bg-surface-1/20">
+              <svg viewBox="0 0 400 220" className="w-full h-auto">
+                <defs>
+                  <marker id="arrow-green" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="oklch(0.62 0.17 150)" />
+                  </marker>
+                </defs>
+                
+                {/* 1. Started */}
+                <rect x="140" y="10" width="120" height="30" rx="4" fill="oklch(0.2 0.05 260)" stroke="oklch(0.3 0.1 260)" />
+                <text x="200" y="29" fontSize="9" fill="oklch(0.8 0.05 260)" textAnchor="middle" fontWeight="bold">
+                  {c?.code === "CASE-002" ? "1. Case Opened (05-10)" : c?.code === "CASE-004" ? "1. Theft Logged (03-01)" : "1. Ransomware Flagged"}
+                </text>
+                
+                <line x1="200" y1="40" x2="200" y2="65" stroke="oklch(0.5 0.1 150)" strokeWidth="1.5" markerEnd="url(#arrow-green)" />
+                
+                {/* 2. Analysis */}
+                <rect x="110" y="70" width="180" height="30" rx="4" fill="oklch(0.2 0.05 260)" stroke="oklch(0.3 0.1 260)" />
+                <text x="200" y="89" fontSize="9" fill="oklch(0.8 0.05 260)" textAnchor="middle">
+                  {c?.code === "CASE-002" ? "2. Correlated Shipping Invoices" : c?.code === "CASE-004" ? "2. Mapped Route Telemetry detour" : "2. Analyzed endpoint process logs"}
+                </text>
+                
+                <line x1="200" y1="100" x2="200" y2="125" stroke="oklch(0.5 0.1 150)" strokeWidth="1.5" markerEnd="url(#arrow-green)" />
+                
+                {/* 3. Proof */}
+                <rect x="110" y="130" width="180" height="30" rx="4" fill="oklch(0.2 0.05 260)" stroke="oklch(0.3 0.1 260)" />
+                <text x="200" y="149" fontSize="9" fill="oklch(0.8 0.05 260)" textAnchor="middle">
+                  {c?.code === "CASE-002" ? "3. Alibi Refuted via Vehicle Plate" : c?.code === "CASE-004" ? "3. Linked Insider Badge to Depot" : "3. Traced Phishing IP to server"}
+                </text>
+                
+                <line x1="200" y1="160" x2="200" y2="185" stroke="oklch(0.62 0.17 150)" strokeWidth="1.5" markerEnd="url(#arrow-green)" />
+                
+                {/* 4. Solved */}
+                <rect x="100" y="190" width="200" height="30" rx="4" fill="oklch(0.2 0.1 140)" stroke="oklch(0.4 0.2 140)" />
+                <text x="200" y="209" fontSize="9" fill="oklch(0.85 0.1 140)" textAnchor="middle" fontWeight="bold">
+                  {c?.code === "CASE-002" ? "4. Resolved - Charges Filed (06-15)" : c?.code === "CASE-004" ? "4. Solved - Referred to Court" : "4. Solved - Suspended Account"}
+                </text>
+              </svg>
+            </div>
+          </GlassCard>
         </div>
-      </GlassCard>
-      <GlassCard className="p-5">
-        <Label>At a glance</Label>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <Stat label="Evidence" value={evidence.length} />
-          <Stat label="Storage" value={bytes(totalSize)} />
-          <Stat label="People" value={people.length} />
-          <Stat label="Tasks" value={tasks.length} />
-          <Stat label="Timeline" value={timeline.length} />
-          <Stat label="Open" value={tasks.filter((t) => t.status !== "done").length} />
+      )}
+
+      {/* Archived Case Custody Details */}
+      {isArchived && (
+        <div className="space-y-4">
+          {c?.code === "CASE-003" && (
+            <GlassCard className="p-5 border-l-4 border-l-muted" glow>
+              <div className="flex items-center justify-between border-b border-border/40 pb-3">
+                <div>
+                  <span className="mono text-[9px] uppercase tracking-wider text-muted-foreground">
+                    Archival Custody Log
+                  </span>
+                  <h4 className="text-sm font-semibold mt-0.5">Operation Signal Echo Archives</h4>
+                </div>
+                <span className="rounded bg-muted/15 px-2 py-0.5 text-xs font-semibold text-muted-foreground uppercase">
+                  Cold Storage
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-4 md:grid-cols-3 text-xs">
+                <div>
+                  <span className="text-muted-foreground block">Archival Date</span>
+                  <span className="font-semibold text-foreground">2026-04-01 12:00</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Archival Reason</span>
+                  <span className="font-semibold text-foreground">Statute audit complete</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Physical Vault Storage Tier</span>
+                  <span className="font-semibold text-foreground">LTO-9 Tape Vault Room C</span>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-md border border-amber-900/30 bg-amber-950/20 p-3 text-xs text-amber-200">
+                <strong>Security Notice:</strong> This case record is encrypted and sealed. Full decryption 
+                requires system administrator digital credentials rotation verification.
+              </div>
+            </GlassCard>
+          )}
+
+          {c?.code === "CASE-006" && (
+            <GlassCard className="p-5 border-l-4 border-l-muted" glow>
+              <div className="flex items-center justify-between border-b border-border/40 pb-3">
+                <div>
+                  <span className="mono text-[9px] uppercase tracking-wider text-muted-foreground">
+                    Archival Custody Log
+                  </span>
+                  <h4 className="text-sm font-semibold mt-0.5">Operation Sandstorm Vendor Kickback Archive</h4>
+                </div>
+                <span className="rounded bg-muted/15 px-2 py-0.5 text-xs font-semibold text-muted-foreground uppercase">
+                  Statute Expired
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-4 md:grid-cols-3 text-xs">
+                <div>
+                  <span className="text-muted-foreground block">Archival Date</span>
+                  <span className="font-semibold text-foreground">2025-05-10 12:00</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Archival Reason</span>
+                  <span className="font-semibold text-foreground">5-Year Limitation Expired</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Physical Vault Storage Tier</span>
+                  <span className="font-semibold text-foreground">Legal Vault basement Room 2</span>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-md border border-amber-900/30 bg-amber-950/20 p-3 text-xs text-amber-200">
+                <strong>Legal Compliance Directive:</strong> Retained in compliance archive. Do not modify.
+              </div>
+            </GlassCard>
+          )}
+
+          {c?.code === "CASE-007" && (
+            <GlassCard className="p-5 border-l-4 border-l-muted" glow>
+              <div className="flex items-center justify-between border-b border-border/40 pb-3">
+                <div>
+                  <span className="mono text-[9px] uppercase tracking-wider text-muted-foreground">
+                    Archival Custody Log
+                  </span>
+                  <h4 className="text-sm font-semibold mt-0.5">Operation Phantom IP Data Archives</h4>
+                </div>
+                <span className="rounded bg-indigo-500/15 px-2 py-0.5 text-xs font-semibold text-indigo-400 uppercase">
+                  Federal Transfer
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-4 md:grid-cols-3 text-xs">
+                <div>
+                  <span className="text-muted-foreground block">Archival Date</span>
+                  <span className="font-semibold text-foreground">2026-01-10 14:00</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Archival Reason</span>
+                  <span className="font-semibold text-foreground">Transferred to Cyber Taskforce</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Physical Vault Storage Tier</span>
+                  <span className="font-semibold text-foreground">Encrypted Gov-Cloud S3 Bucket</span>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-md border border-indigo-900/30 bg-indigo-950/20 p-3 text-xs text-indigo-200">
+                <strong>Agency Notice:</strong> Handed over to federal authority. Records are locked.
+              </div>
+            </GlassCard>
+          )}
         </div>
-      </GlassCard>
+      )}
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { TopBar } from "@/components/layout/top-bar";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthGate } from "@/components/auth/auth-gate";
+import { TutorialOverlay } from "@/components/onboarding/tutorial-overlay";
 
 function NotFoundComponent() {
   return (
@@ -127,7 +128,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (r) => r.location.pathname });
-  const isChrome = !pathname.startsWith("/auth");
+  const isChrome = !pathname.startsWith("/auth") && pathname !== "/";
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -143,6 +144,7 @@ function RootComponent() {
                 </main>
               </div>
             </div>
+            <TutorialOverlay />
             <Toaster theme="dark" />
           </SidebarProvider>
         ) : (

@@ -58,6 +58,22 @@ function GlobalGraphPage() {
     },
   });
 
+  // Fetch locations for map thumbnail in graph canvas
+  const { data: caseLocations = [] } = useQuery({
+    queryKey: ["graph-locations", caseFilter],
+    queryFn: async () => {
+      if (caseFilter === "all") return [];
+      const { data } = await supabase
+        .from("locations")
+        .select("id,name,lat,lng")
+        .eq("case_id", caseFilter)
+        .not("lat", "is", null)
+        .limit(20);
+      return data ?? [];
+    },
+    enabled: caseFilter !== "all",
+  });
+
   // Query entity resolution candidates
 
   const { data: candidates = [] as EntityCandidate[], refetch: refetchCandidates } = useQuery({
@@ -305,8 +321,13 @@ function GlobalGraphPage() {
         )}
         {!isLoading && filteredNodes.length > 0 && (
           <div className="space-y-6">
-            <div className="h-[550px] border border-border rounded-lg overflow-hidden bg-surface-1">
-              <GraphCanvas nodes={filteredNodes} edges={filteredEdges} />
+            <div className="h-[600px] border border-amber-900/40 rounded-lg overflow-hidden" style={{boxShadow: "0 4px 40px rgba(0,0,0,0.5)"}}>
+              <GraphCanvas
+                nodes={filteredNodes}
+                edges={filteredEdges}
+                caseId={caseFilter !== "all" ? caseFilter : undefined}
+                caseLocations={caseLocations}
+              />
             </div>
 
             {caseFilter !== "all" && candidates.length > 0 && (

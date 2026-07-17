@@ -21,10 +21,27 @@ function LoginPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    localStorage.setItem("EVIDENCEOS_MODE", "local_demo");
+    localStorage.removeItem("EVIDENCEOS_MODE");
+    localStorage.removeItem("evidenceos_interactive_tour_done"); // Reset so new sessions get the onboarding tour
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
     if (error) return toast.error(error.message);
+    navigate({ to: "/dashboard" });
+  }
+
+  async function onDemoLogin() {
+    setLoading(true);
+    localStorage.setItem("EVIDENCEOS_MODE", "local_demo");
+    localStorage.setItem("evidenceos_interactive_tour_done", "1"); // Disable tour overlay for demo
+    const { error } = await supabase.auth.signInWithPassword({
+      email: "analyst@evidenceos.demo",
+      password: "password123"
+    });
+    setLoading(false);
+    if (error) {
+      return toast.error("Interactive demo credentials mismatch. Ensure case database is seeded.");
+    }
+    toast.success("Lead Investigator session launched!");
     navigate({ to: "/dashboard" });
   }
 
@@ -37,6 +54,25 @@ function LoginPage() {
 
   return (
     <AuthShell title="Sign in" subtitle="Access your investigation workspace">
+      <div className="mb-4">
+        <Button
+          type="button"
+          onClick={onDemoLogin}
+          className="w-full bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-semibold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition"
+          size="lg"
+          disabled={loading}
+        >
+          <Shield className="h-4.5 w-4.5 text-amber-100" />
+          Launch Interactive Demo Account
+        </Button>
+      </div>
+
+      <div className="my-4 flex items-center gap-3 text-[10.5px] uppercase tracking-wider text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        or sign in with password
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
       <form onSubmit={onSubmit} className="space-y-3">
         <Field
           label="Work email"

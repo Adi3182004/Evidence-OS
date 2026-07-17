@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState, useMemo } from "react";
 import {
   Bell,
   CheckCheck,
@@ -9,6 +10,7 @@ import {
   Cpu,
   RefreshCcw,
   Loader2,
+  Filter,
 } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { GlassCard } from "@/components/shared/glass-card";
@@ -28,6 +30,9 @@ const iconFor: Record<string, any> = {
   update: Bell,
 };
 
+const FILTERS = ["all", "unread", "processing", "report", "mention", "upload", "update"] as const;
+type FilterKey = (typeof FILTERS)[number];
+
 export const Route = createFileRoute("/notifications")({
   head: () => ({ meta: [{ title: "Notifications · EVIDENCE OS" }] }),
   component: NotificationsPage,
@@ -36,6 +41,7 @@ export const Route = createFileRoute("/notifications")({
 function NotificationsPage() {
   const qc = useQueryClient();
   const { isAuthenticated } = useAuth();
+  const [filter, setFilter] = useState<FilterKey>("all");
 
   const { data: notifications = [], isLoading } = useQuery({
     queryKey: ["notifications"],
@@ -59,6 +65,14 @@ function NotificationsPage() {
   });
 
   const unread = notifications.filter((n) => !n.read).length;
+
+  const filtered = useMemo(() => {
+    return notifications.filter((n) => {
+      if (filter === "all") return true;
+      if (filter === "unread") return !n.read;
+      return n.kind === filter;
+    });
+  }, [notifications, filter]);
 
   return (
     <div>
@@ -90,6 +104,38 @@ function NotificationsPage() {
         }
       />
 
+      {/* Filter chips */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-6 py-3">
+        <span className="mono flex items-center gap-1 text-[10.5px] uppercase tracking-wider text-muted-foreground">
+          <Filter className="h-3 w-3" /> Filter
+        </span>
+        <div className="flex flex-wrap gap-1 rounded-md border border-border bg-surface-1 p-0.5">
+          {FILTERS.map((f) => {
+            const count =
+              f === "all"
+                ? notifications.length
+                : f === "unread"
+                ? unread
+                : notifications.filter((n) => n.kind === f).length;
+            return (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] capitalize transition ${filter === f ? "bg-surface-3 text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {f}
+                {count > 0 && (
+                  <span className="mono rounded-full bg-surface-2 px-1 text-[9px]">{count}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <span className="ml-auto mono text-[11px] text-muted-foreground">
+          {filtered.length} of {notifications.length}
+        </span>
+      </div>
+
       <div className="p-6">
         {isLoading && (
           <div className="flex items-center justify-center py-16 text-muted-foreground">
@@ -97,25 +143,28 @@ function NotificationsPage() {
           </div>
         )}
 
-        {!isLoading && notifications.length === 0 && (
+        {!isLoading && filtered.length === 0 && (
           <GlassCard className="p-12 text-center">
             <Bell className="mx-auto h-8 w-8 text-muted-foreground mb-3" />
-            <h3 className="text-base font-semibold">All clear</h3>
+            <h3 className="text-base font-semibold">
+              {filter === "unread" ? "All caught up" : "No notifications"}
+            </h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              No notifications yet. Notifications appear here when evidence finishes processing,
-              reports are ready, or team members mention you.
+              {filter === "all"
+                ? "Notifications appear here when evidence finishes processing, reports are ready, or team members mention you."
+                : `No ${filter} notifications found.`}
             </p>
           </GlassCard>
         )}
 
-        {!isLoading && notifications.length > 0 && (
+        {!isLoading && filtered.length > 0 && (
           <GlassCard className="divide-y divide-border overflow-hidden">
-            {notifications.map((n) => {
+            {filtered.map((n) => {
               const Icon = iconFor[n.kind] ?? Bell;
               return (
                 <div
                   key={n.id}
-                  className={`flex items-start gap-4 p-4 cursor-pointer transition hover:bg-surface-1/50 ${!n.read ? "bg-primary/5" : ""}`}
+                  className={`flex items-start gap-4 p-4 cursor-pointer transition hover:bg-surface-1/50 ${!n.read ? "bg-primary/5 border-l-2 border-l-primary" : ""}`}
                   onClick={() => {
                     if (!n.read) markOneMut.mutate(n.id);
                   }}

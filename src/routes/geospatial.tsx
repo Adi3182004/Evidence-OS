@@ -42,6 +42,7 @@ type TimelineGeo = {
 function GeospatialPage() {
   const [caseFilter, setCaseFilter] = useState<string>("all");
   const [selected, setSelected] = useState<LocationPoint | null>(null);
+  const [focusedPoint, setFocusedPoint] = useState<LocationPoint | null>(null);
 
   const { data: cases = [] } = useQuery({
     queryKey: ["cases-list-minimal"],
@@ -91,11 +92,12 @@ function GeospatialPage() {
   // Locations without coordinates (named only)
   const namedLocations = locations.filter((l) => l.lat == null || l.lng == null);
 
-  // Derive a simple map grid for visualization (OpenStreetMap embed)
-  const mapSrc =
-    geoPoints.length > 0
-      ? `https://www.openstreetmap.org/export/embed.html?bbox=${Math.min(...geoPoints.map((p) => p.lng!)) - 1},${Math.min(...geoPoints.map((p) => p.lat!)) - 1},${Math.max(...geoPoints.map((p) => p.lng!)) + 1},${Math.max(...geoPoints.map((p) => p.lat!)) + 1}&layer=mapnik`
-      : null;
+  // Build map src — focuses on selected point if available, else shows all
+  const mapSrc = focusedPoint?.lat != null
+    ? `https://www.openstreetmap.org/export/embed.html?bbox=${(focusedPoint.lng! - 0.08).toFixed(5)},${(focusedPoint.lat! - 0.06).toFixed(5)},${(focusedPoint.lng! + 0.08).toFixed(5)},${(focusedPoint.lat! + 0.06).toFixed(5)}&layer=mapnik&marker=${focusedPoint.lat},${focusedPoint.lng}`
+    : geoPoints.length > 0
+    ? `https://www.openstreetmap.org/export/embed.html?bbox=${Math.min(...geoPoints.map((p) => p.lng!)) - 1},${Math.min(...geoPoints.map((p) => p.lat!)) - 1},${Math.max(...geoPoints.map((p) => p.lng!)) + 1},${Math.max(...geoPoints.map((p) => p.lat!)) + 1}&layer=mapnik`
+    : null;
 
   return (
     <div>
@@ -146,11 +148,20 @@ function GeospatialPage() {
             <GlassCard className="overflow-hidden p-0" glow>
               <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
                 <Globe className="h-4 w-4 text-primary" />
-                <span className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
-                  Map view · {geoPoints.length} coordinates
+                <span className="mono text-[10.5px] uppercase tracking-wider text-muted-foreground flex-1">
+                  {focusedPoint ? `Focused: ${focusedPoint.name}` : `Map view · ${geoPoints.length} coordinates`}
                 </span>
+                {focusedPoint && (
+                  <button
+                    onClick={() => setFocusedPoint(null)}
+                    className="mono text-[10px] text-muted-foreground hover:text-foreground transition"
+                  >
+                    ✕ Reset view
+                  </button>
+                )}
               </div>
               <iframe
+                key={mapSrc}
                 src={mapSrc}
                 width="100%"
                 height="420"
@@ -158,6 +169,15 @@ function GeospatialPage() {
                 title="Evidence Location Map"
                 className="bg-surface-1"
               />
+              {focusedPoint && (
+                <div className="border-t border-border px-4 py-2 flex items-center gap-3">
+                  <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <span className="font-medium text-sm">{focusedPoint.name}</span>
+                    <span className="mono ml-2 text-[10.5px] text-muted-foreground">{focusedPoint.lat?.toFixed(5)}, {focusedPoint.lng?.toFixed(5)}</span>
+                  </div>
+                </div>
+              )}
             </GlassCard>
           )}
 
@@ -186,26 +206,30 @@ function GeospatialPage() {
                 {geoPoints.map((p) => (
                   <button
                     key={p.id}
-                    onClick={() => setSelected(p)}
-                    className={`w-full flex items-start gap-3 p-4 text-left transition hover:bg-surface-1/60 ${selected?.id === p.id ? "bg-primary/5 border-l-2 border-l-primary" : ""}`}
+                    onClick={() => {
+                      setSelected(p);
+                      setFocusedPoint(p);
+                    }}
+                    className={`w-full flex items-start gap-3 p-4 text-left transition hover:bg-surface-1/60 ${
+                      selected?.id === p.id ? "bg-primary/5 border-l-2 border-l-primary" : ""
+                    }`}
                   >
-                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <MapPin className={`mt-0.5 h-4 w-4 shrink-0 ${selected?.id === p.id ? "text-primary" : "text-muted-foreground"}`} />
                     <div className="min-w-0 flex-1">
                       <div className="font-medium text-sm">{p.name}</div>
-                      <div className="mono text-[10.5px] text-muted-foreground mt-0.5">
-                        {p.lat?.toFixed(4)}, {p.lng?.toFixed(4)}
+                      <div className="mono text-[10.5px] text-primary mt-0.5">
+                        {p.lat?.toFixed(5)}, {p.lng?.toFixed(5)}
                       </div>
                       {p.description && (
-                        <div className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                          {p.description}
-                        </div>
+                        <div className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{p.description}</div>
                       )}
                     </div>
-                    {p.case_code && (
-                      <span className="mono text-[10px] uppercase tracking-wider text-primary">
-                        {p.case_code}
-                      </span>
-                    )}
+                    <div className="flex flex-col items-end gap-1">
+                      {p.case_code && (
+                        <span className="mono text-[10px] uppercase tracking-wider text-primary">{p.case_code}</span>
+                      )}
+                      <span className="mono text-[9px] text-muted-foreground">Click to focus</span>
+                    </div>
                   </button>
                 ))}
               </div>

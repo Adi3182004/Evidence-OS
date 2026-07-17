@@ -308,6 +308,14 @@ def seed_detections_for_case_two(db, case_id, evidence_map):
         except Exception as e:
             print(f"[*] Error inserting detection {det['id']}: {e}")
 
+def to_chat_handle(email_str):
+    if not email_str:
+        return email_str
+    if "@" in email_str:
+        username = email_str.split("@")[0]
+        return "@" + username.replace(".", "_")
+    return "@" + email_str.replace(".", "_")
+
 def seed_case_zero(db=None, dry_run=False):
     if db is None:
         db = get_supabase()
@@ -323,17 +331,17 @@ def seed_case_zero(db=None, dry_run=False):
     is_test_run = "pytest" in sys.argv[0] or "test" in db_path_str.lower() or "temp" in db_path_str.lower() or not db_path_str
 
     # 2. Seed demo profile
-    user_id = "user-uuid" if is_test_run else "00000000-0000-0000-0000-000000000000"
+    user_id = "user-uuid" if is_test_run else "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
     if not is_test_run:
         try:
             db.table("profiles").upsert({
                 "id": user_id,
-                "display_name": "Aarav Mehta",
+                "display_name": "Aditya Andhalkar",
                 "organization": "EvidenceOS Demo Lab",
                 "email": "analyst@evidenceos.demo",
                 "created_at": "2026-07-10T00:00:00Z"
             }).execute()
-            print("[+] Seeded Aarav Mehta profile successfully.")
+            print("[+] Seeded Aditya Andhalkar profile successfully.")
         except Exception as e:
             print(f"[*] Skipping profiles table seeding: {e}")
             
@@ -348,11 +356,11 @@ def seed_case_zero(db=None, dry_run=False):
                 "email": "analyst@evidenceos.demo",
                 "password_hash": password_hash,
                 "salt": salt,
-                "display_name": "Aarav Mehta",
+                "display_name": "Aditya Andhalkar",
                 "organization": "EvidenceOS Demo Lab",
                 "created_at": "2026-07-10T00:00:00Z"
             }).execute()
-            print("[+] Seeded Aarav Mehta local auth user successfully.")
+            print("[+] Seeded Aditya Andhalkar local auth user successfully.")
         except Exception as e:
             print(f"[*] Skipping local auth user seeding: {e}")
 
@@ -558,8 +566,8 @@ def seed_case_zero(db=None, dry_run=False):
                 "id": get_uuid(f"{case_id}-comm-chat-{chat['ts']}"),
                 "case_id": case_id,
                 "evidence_id": evidence_map["e-chat-export"],
-                "sender": chat["sender"],
-                "recipients": chat["recipients"],
+                "sender": to_chat_handle(chat["sender"]),
+                "recipients": [to_chat_handle(r) for r in chat["recipients"]],
                 "channel": "chat",
                 "ts": chat["ts"],
                 "message_text": chat["body"]
@@ -639,7 +647,7 @@ def seed_case_zero(db=None, dry_run=False):
         ("p-dev", "Dev Singh", "dev@orion.com", "Delivery Driver"),
         ("p-kabir", "Kabir Shah", "kabir@federalaudit.gov", "Audit Director"),
         ("p-anya", "Anya Roy", "anya@apexcyber.com", "Forensic Investigator"),
-        ("p-aarav", "Aarav Mehta", "analyst@evidenceos.demo", "Senior Investigation Analyst")
+        ("p-aarav", "Aditya Andhalkar", "analyst@evidenceos.demo", "Senior Investigation Analyst")
     ]
     for pid, name, email, role in extra_people:
         uuid_p = get_uuid(f"{case_id}-{pid}")
@@ -693,13 +701,13 @@ def seed_case_zero(db=None, dry_run=False):
         "2026-07-08 08:00:00,B-101,Kavya Sharma,entry,Main Lobby",
         "2026-07-08 08:15:00,B-103,Rohan Sen,entry,Main Lobby",
         "2026-07-08 09:00:00,B-104,Dev Singh,entry,Main Lobby",
-        "2026-07-08 09:30:00,B-106,Aarav Mehta,entry,Main Lobby",
+        "2026-07-08 09:30:00,B-106,Aditya Andhalkar,entry,Main Lobby",
         "2026-07-08 12:00:00,B-101,Kavya Sharma,exit,Main Lobby",
         "2026-07-08 13:00:00,B-104,Dev Singh,exit,Main Lobby",
         "2026-07-08 14:00:00,B-104,Dev Singh,entry,Main Lobby",
         "2026-07-08 17:00:00,B-102,Arjun Mehta,exit,Main Lobby",
         "2026-07-08 18:00:00,B-103,Rohan Sen,exit,Main Lobby",
-        "2026-07-08 18:30:00,B-106,Aarav Mehta,exit,Main Lobby",
+        "2026-07-08 18:30:00,B-106,Aditya Andhalkar,exit,Main Lobby",
         "2026-07-08 19:00:00,B-104,Dev Singh,exit,Main Lobby",
         "2026-07-08 22:00:00,B-107,Sarah Jenkins,entry,Main Lobby"
     ]
@@ -734,8 +742,8 @@ def seed_case_zero(db=None, dry_run=False):
             "id": get_uuid(f"{case_id}-comm-chat-{i}"),
             "case_id": case_id,
             "evidence_id": evidence_map["e-chat-export"],
-            "sender": chat["sender"],
-            "recipients": chat["recipients"],
+            "sender": to_chat_handle(chat["sender"]),
+            "recipients": [to_chat_handle(r) for r in chat["recipients"]],
             "channel": "chat",
             "ts": chat["ts"],
             "message_text": chat["body"]
@@ -757,7 +765,7 @@ def seed_case_zero(db=None, dry_run=False):
             "message_text": email["body"]
         }
         db.table("communication_events").insert(comm_payload).execute()
-        
+
         # Also seed email statement as timeline event to support contradiction detection
         actor_name = email.get("sender", "").split("@")[0].replace(".", " ").title()
         timeline_payload = {
@@ -773,6 +781,48 @@ def seed_case_zero(db=None, dry_run=False):
             "linked_files": [evidence_map["e-email-export"]]
         }
         db.table("timeline_events").insert(timeline_payload).execute()
+
+    # Seed call, sms, and phone events for Case Zero (Project Nightfall)
+    extra_comms = [
+        {
+            "sender": "+1 (555) 012-3456",
+            "recipients": ["+1 (555) 019-9876"],
+            "channel": "call",
+            "ts": "2026-07-08T20:42:00Z",
+            "message_text": "Intercepted voice call regarding server status confirmation.",
+            "duration": "1m 30s",
+            "audio_url": "/media_audio_voicemail_wav.wav"
+        },
+        {
+            "sender": "Dev Singh (+1 (555) 019-2834)",
+            "recipients": ["Diya Patel (+1 (555) 012-7777)"],
+            "channel": "sms",
+            "ts": "2026-07-08T15:00:00Z",
+            "message_text": "Check the loading dock cameras. Sighting report of MH-00-XX-0000 confirmed."
+        },
+        {
+            "sender": "Neel Kapoor (+1 (555) 012-3456)",
+            "recipients": ["Maya Rao (+1 (555) 019-9876)"],
+            "channel": "phone",
+            "ts": "2026-07-08T20:43:00Z",
+            "message_text": "Intercepted voice segment: 'Make sure it is complete by 9 PM. We don't want audit tracks.'",
+            "duration": "2m 15s",
+            "audio_url": "/media_audio_dispatch_wav.wav"
+        }
+    ]
+    for i, comm in enumerate(extra_comms):
+        comm_payload = {
+            "id": get_uuid(f"{case_id}-comm-extra-{i}"),
+            "case_id": case_id,
+            "sender": comm["sender"],
+            "recipients": comm["recipients"],
+            "channel": comm["channel"],
+            "ts": comm["ts"],
+            "message_text": comm["message_text"],
+            "duration": comm.get("duration"),
+            "audio_url": comm.get("audio_url")
+        }
+        db.table("communication_events").insert(comm_payload).execute()
 
     # Seed relationships (15+ target)
     print("Seeding initial relationships...")
@@ -927,7 +977,7 @@ def seed_case_three_papertrail(db, user_id):
         "description": "Trace unauthorized modifications to invoice balances and account sheets.",
         "priority": "high",
         "owner_id": user_id,
-        "status": "open",
+        "status": "closed",
         "created_at": "2026-07-09T02:00:00Z"
     }).execute()
     try:
@@ -1017,7 +1067,7 @@ def seed_case_four_signal_echo(db, user_id):
         "description": "Intercept details and metadata compilation of encrypted communication links.",
         "priority": "low",
         "owner_id": user_id,
-        "status": "open",
+        "status": "archived",
         "created_at": "2026-07-09T03:00:00Z"
     }).execute()
     try:

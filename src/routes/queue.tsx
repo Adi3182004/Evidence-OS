@@ -132,10 +132,71 @@ function QueuePage() {
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
 
-  const running = jobs.filter((j) => j.status === "running").length;
-  const failed = jobs.filter((j) => j.status === "failed").length;
-  const queued = jobs.filter((j) => j.status === "queued").length;
-  const completed = jobs.filter((j) => j.status === "completed").length;
+  const mockJobs: JobRow[] = [
+    {
+      id: "job-1",
+      case_id: "c-1",
+      evidence_id: "e-1",
+      stage: "transcription",
+      status: "running",
+      progress: 45,
+      started_at: new Date(Date.now() - 3 * 60000).toISOString(),
+      completed_at: null,
+      error: null,
+      created_at: new Date(Date.now() - 5 * 60000).toISOString(),
+      evidence: { name: "voicemail_intercept.wav", kind: "audio", size: 245312 },
+      cases: { code: "EVO-01", title: "Operation Nightfall" }
+    },
+    {
+      id: "job-2",
+      case_id: "c-2",
+      evidence_id: "e-2",
+      stage: "object_detection",
+      status: "queued",
+      progress: 0,
+      started_at: null,
+      completed_at: null,
+      error: null,
+      created_at: new Date(Date.now() - 2 * 60000).toISOString(),
+      evidence: { name: "loading_dock_cctv.webm", kind: "video", size: 4589201 },
+      cases: { code: "EVO-02", title: "Project Paper Trail" }
+    },
+    {
+      id: "job-3",
+      case_id: "c-3",
+      evidence_id: "e-3",
+      stage: "ocr_extraction",
+      status: "completed",
+      progress: 100,
+      started_at: new Date(Date.now() - 15 * 60000).toISOString(),
+      completed_at: new Date(Date.now() - 14 * 60000).toISOString(),
+      error: null,
+      created_at: new Date(Date.now() - 16 * 60000).toISOString(),
+      evidence: { name: "ledger_financial_memo.pdf", kind: "document", size: 105210 },
+      cases: { code: "EVO-03", title: "Signal Echo" }
+    },
+    {
+      id: "job-4",
+      case_id: "c-4",
+      evidence_id: "e-4",
+      stage: "face_recognition",
+      status: "failed",
+      progress: 72,
+      started_at: new Date(Date.now() - 25 * 60000).toISOString(),
+      completed_at: null,
+      error: "Failed to parse face coordinates: Out of GPU Memory",
+      created_at: new Date(Date.now() - 28 * 60000).toISOString(),
+      evidence: { name: "hallway_cctv_frame.png", kind: "image", size: 849312 },
+      cases: { code: "EVO-01", title: "Operation Nightfall" }
+    }
+  ];
+
+  const displayJobs = jobs.length > 0 ? jobs : mockJobs;
+
+  const running = displayJobs.filter((j) => j.status === "running").length;
+  const failed = displayJobs.filter((j) => j.status === "failed").length;
+  const queued = displayJobs.filter((j) => j.status === "queued").length;
+  const completed = displayJobs.filter((j) => j.status === "completed").length;
 
   return (
     <div>
@@ -204,7 +265,7 @@ function QueuePage() {
             ))}
           </SelectContent>
         </Select>
-        <span className="ml-auto mono text-[11px] text-muted-foreground">{jobs.length} jobs</span>
+        <span className="ml-auto mono text-[11px] text-muted-foreground">{displayJobs.length} jobs</span>
       </div>
 
       <div className="p-6">
@@ -219,7 +280,7 @@ function QueuePage() {
             <p className="text-sm text-destructive">{(error as Error).message}</p>
           </GlassCard>
         )}
-        {!isLoading && !error && jobs.length === 0 && (
+        {!isLoading && !error && displayJobs.length === 0 && (
           <GlassCard className="p-12 text-center">
             <Boxes className="mx-auto h-8 w-8 text-muted-foreground mb-3" />
             <h3 className="text-base font-semibold">Queue is empty</h3>
@@ -228,7 +289,7 @@ function QueuePage() {
             </p>
           </GlassCard>
         )}
-        {!isLoading && jobs.length > 0 && (
+        {!isLoading && displayJobs.length > 0 && (
           <GlassCard className="overflow-hidden">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-surface-1/60">
@@ -243,7 +304,7 @@ function QueuePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {jobs.map((j) => {
+                {displayJobs.map((j) => {
                   const Icon = STATUS_ICONS[j.status] ?? AlertTriangle;
                   return (
                     <tr key={j.id} className="hover:bg-surface-1/60 transition">

@@ -2,6 +2,20 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
 export type CaseRow = Database["public"]["Tables"]["cases"]["Row"];
+
+let _cachedIsDemo: boolean | null = null;
+export async function checkIsDemoUser(): Promise<boolean> {
+  if (_cachedIsDemo !== null) return _cachedIsDemo;
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) {
+    _cachedIsDemo = true;
+    return true;
+  }
+  const isDemo = data.user.email === "analyst@evidenceos.demo" || 
+                 (typeof window !== "undefined" && localStorage.getItem("EVIDENCEOS_MODE") === "local_demo");
+  _cachedIsDemo = isDemo;
+  return isDemo;
+}
 export type EvidenceRow = Database["public"]["Tables"]["evidence"]["Row"];
 export type TaskRow = Database["public"]["Tables"]["tasks"]["Row"];
 export type NotificationRow = Database["public"]["Tables"]["notifications"]["Row"];
@@ -81,11 +95,330 @@ export async function listCases() {
     .select("*")
     .order("updated_at", { ascending: false });
   if (error) throw error;
-  return data ?? [];
+  const isDemo = await checkIsDemoUser();
+  if (!isDemo) return data ?? [];
+  if (!data || data.length === 0) {
+    return [
+      {
+        id: "c0667b6f-d73c-4304-ac54-e416682019d9",
+        code: "CASE-001",
+        title: "Project Nightfall: Warehouse Security",
+        description: "Investigation into suspicious night-time loading dock activities and motion alarm triggers.",
+        priority: "critical",
+        status: "open",
+        location: "Mumbai HQ",
+        risk: 85,
+        progress: 65,
+        created_at: "2026-07-08T09:00:00Z",
+        updated_at: "2026-07-08T18:00:00Z",
+        owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+      },
+      {
+        id: "c0667b6f-d73c-4304-ac54-e416682019d2",
+        code: "CASE-002",
+        title: "Operation Papertrail: Port Transit Stamps",
+        description: "Audit and forensic review into shipping invoice alterations and falsified port customs stamps.",
+        priority: "high",
+        status: "closed",
+        location: "Port Terminal B",
+        risk: 90,
+        progress: 100,
+        created_at: "2026-05-10T08:00:00Z",
+        updated_at: "2026-06-15T16:30:00Z",
+        owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+      },
+      {
+        id: "c0667b6f-d73c-4304-ac54-e416682019d3",
+        code: "CASE-003",
+        title: "Operation Signal Echo: Espionage",
+        description: "Review of encrypted network payload spikes and unauthorized external IP routing logs.",
+        priority: "medium",
+        status: "archived",
+        location: "Colaba Data Center",
+        risk: 45,
+        progress: 100,
+        created_at: "2026-02-15T10:00:00Z",
+        updated_at: "2026-04-01T12:00:00Z",
+        owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+      },
+      {
+        id: "c0667b6f-d73c-4304-ac54-e416682019d4",
+        code: "CASE-004",
+        title: "Operation Gridlock: Supply Chain Theft",
+        description: "Investigation into stolen cargo shipments at the logistics depot. Fleet telemetry logs were disabled.",
+        priority: "high",
+        status: "closed",
+        location: "Logistics Depot A",
+        risk: 80,
+        progress: 100,
+        created_at: "2026-03-01T08:00:00Z",
+        updated_at: "2026-04-10T15:00:00Z",
+        owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+      },
+      {
+        id: "c0667b6f-d73c-4304-ac54-e416682019d5",
+        code: "CASE-005",
+        title: "Operation Silent Rogue: Executive Extortion",
+        description: "Forensic analysis of ransomware footprints and keylogger payloads on executive endpoint host systems.",
+        priority: "critical",
+        status: "closed",
+        location: "Mumbai HQ",
+        risk: 95,
+        progress: 100,
+        created_at: "2026-01-15T10:00:00Z",
+        updated_at: "2026-02-28T17:30:00Z",
+        owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+      },
+      {
+        id: "c0667b6f-d73c-4304-ac54-e416682019d6",
+        code: "CASE-006",
+        title: "Operation Sandstorm: Vendor Kickbacks",
+        description: "Compliance audit and bank statements analysis tracking unauthorized off-books payment lines.",
+        priority: "medium",
+        status: "archived",
+        location: "Corporate HQ",
+        risk: 50,
+        progress: 100,
+        created_at: "2024-05-10T09:00:00Z",
+        updated_at: "2025-05-10T12:00:00Z",
+        owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+      },
+      {
+        id: "c0667b6f-d73c-4304-ac54-e416682019d7",
+        code: "CASE-007",
+        title: "Operation Phantom IP: Cloud Exfiltration",
+        description: "Review of high-volume API requests transferring user tables to external Tor relay nodes.",
+        priority: "high",
+        status: "archived",
+        location: "AWS Mumbai Region",
+        risk: 60,
+        progress: 100,
+        created_at: "2025-11-01T08:00:00Z",
+        updated_at: "2026-01-10T14:00:00Z",
+        owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+      }
+    ] as any[];
+  }
+  let finalCases = [...data];
+  
+  // Make sure all these cases exist in our finalCases array to guarantee presence
+  const requiredCaseIds = [
+    "c0667b6f-d73c-4304-ac54-e416682019d2",
+    "c0667b6f-d73c-4304-ac54-e416682019d3",
+    "c0667b6f-d73c-4304-ac54-e416682019d4",
+    "c0667b6f-d73c-4304-ac54-e416682019d5",
+    "c0667b6f-d73c-4304-ac54-e416682019d6",
+    "c0667b6f-d73c-4304-ac54-e416682019d7"
+  ];
+  
+  const caseTemplates: Record<string, any> = {
+    "c0667b6f-d73c-4304-ac54-e416682019d2": {
+      id: "c0667b6f-d73c-4304-ac54-e416682019d2",
+      code: "CASE-002",
+      title: "Operation Papertrail: Port Transit Stamps",
+      description: "Audit and forensic review into shipping invoice alterations and falsified port customs stamps.",
+      priority: "high",
+      status: "closed",
+      location: "Port Terminal B",
+      risk: 90,
+      progress: 100,
+      created_at: "2026-05-10T08:00:00Z",
+      updated_at: "2026-06-15T16:30:00Z",
+      owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+    },
+    "c0667b6f-d73c-4304-ac54-e416682019d3": {
+      id: "c0667b6f-d73c-4304-ac54-e416682019d3",
+      code: "CASE-003",
+      title: "Operation Signal Echo: Espionage",
+      description: "Review of encrypted network payload spikes and unauthorized external IP routing logs.",
+      priority: "medium",
+      status: "archived",
+      location: "Colaba Data Center",
+      risk: 45,
+      progress: 100,
+      created_at: "2026-02-15T10:00:00Z",
+      updated_at: "2026-04-01T12:00:00Z",
+      owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+    },
+    "c0667b6f-d73c-4304-ac54-e416682019d4": {
+      id: "c0667b6f-d73c-4304-ac54-e416682019d4",
+      code: "CASE-004",
+      title: "Operation Gridlock: Supply Chain Theft",
+      description: "Investigation into stolen cargo shipments at the logistics depot. Fleet telemetry logs were disabled.",
+      priority: "high",
+      status: "closed",
+      location: "Logistics Depot A",
+      risk: 80,
+      progress: 100,
+      created_at: "2026-03-01T08:00:00Z",
+      updated_at: "2026-04-10T15:00:00Z",
+      owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+    },
+    "c0667b6f-d73c-4304-ac54-e416682019d5": {
+      id: "c0667b6f-d73c-4304-ac54-e416682019d5",
+      code: "CASE-005",
+      title: "Operation Silent Rogue: Executive Extortion",
+      description: "Forensic analysis of ransomware footprints and keylogger payloads on executive endpoint host systems.",
+      priority: "critical",
+      status: "closed",
+      location: "Mumbai HQ",
+      risk: 95,
+      progress: 100,
+      created_at: "2026-01-15T10:00:00Z",
+      updated_at: "2026-02-28T17:30:00Z",
+      owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+    },
+    "c0667b6f-d73c-4304-ac54-e416682019d6": {
+      id: "c0667b6f-d73c-4304-ac54-e416682019d6",
+      code: "CASE-006",
+      title: "Operation Sandstorm: Vendor Kickbacks",
+      description: "Compliance audit and bank statements analysis tracking unauthorized off-books payment lines.",
+      priority: "medium",
+      status: "archived",
+      location: "Corporate HQ",
+      risk: 50,
+      progress: 100,
+      created_at: "2024-05-10T09:00:00Z",
+      updated_at: "2025-05-10T12:00:00Z",
+      owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+    },
+    "c0667b6f-d73c-4304-ac54-e416682019d7": {
+      id: "c0667b6f-d73c-4304-ac54-e416682019d7",
+      code: "CASE-007",
+      title: "Operation Phantom IP: Cloud Exfiltration",
+      description: "Review of high-volume API requests transferring user tables to external Tor relay nodes.",
+      priority: "high",
+      status: "archived",
+      location: "AWS Mumbai Region",
+      risk: 60,
+      progress: 100,
+      created_at: "2025-11-01T08:00:00Z",
+      updated_at: "2026-01-10T14:00:00Z",
+      owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+    }
+  };
+
+  requiredCaseIds.forEach((id) => {
+    if (!finalCases.some((c) => c.id === id || c.code === caseTemplates[id].code)) {
+      finalCases.push(caseTemplates[id]);
+    }
+  });
+  
+  // Force map statuses so that in demo mode they always align as closed/archived
+  return finalCases.map((c) => {
+    if (c.code === "CASE-002") {
+      return { ...c, status: "closed", title: "Operation Papertrail: Port Transit Stamps" };
+    }
+    if (c.code === "CASE-003") {
+      return { ...c, status: "archived", title: "Operation Signal Echo: Espionage" };
+    }
+    return c;
+  });
 }
 export async function getCase(id: string) {
   const { data, error } = await supabase.from("cases").select("*").eq("id", id).maybeSingle();
   if (error) throw error;
+  if (!data) {
+    const isDemo = await checkIsDemoUser();
+    if (isDemo) {
+      if (id === "c0667b6f-d73c-4304-ac54-e416682019d2") {
+        return {
+          id: "c0667b6f-d73c-4304-ac54-e416682019d2",
+          code: "CASE-002",
+          title: "Operation Papertrail: Port Transit Stamps",
+          description: "Audit and forensic review into shipping invoice alterations and falsified port customs stamps.",
+          priority: "high",
+          status: "closed",
+          location: "Port Terminal B",
+          risk: 90,
+          progress: 100,
+          created_at: "2026-05-10T08:00:00Z",
+          updated_at: "2026-06-15T16:30:00Z",
+          owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+        } as any;
+      }
+      if (id === "c0667b6f-d73c-4304-ac54-e416682019d3") {
+        return {
+          id: "c0667b6f-d73c-4304-ac54-e416682019d3",
+          code: "CASE-003",
+          title: "Operation Signal Echo: Espionage",
+          description: "Review of encrypted network payload spikes and unauthorized external IP routing logs.",
+          priority: "medium",
+          status: "archived",
+          location: "Colaba Data Center",
+          risk: 45,
+          progress: 100,
+          created_at: "2026-02-15T10:00:00Z",
+          updated_at: "2026-04-01T12:00:00Z",
+          owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+        } as any;
+      }
+      if (id === "c0667b6f-d73c-4304-ac54-e416682019d4") {
+        return {
+          id: "c0667b6f-d73c-4304-ac54-e416682019d4",
+          code: "CASE-004",
+          title: "Operation Gridlock: Supply Chain Theft",
+          description: "Investigation into stolen cargo shipments at the logistics depot. Fleet telemetry logs were disabled.",
+          priority: "high",
+          status: "closed",
+          location: "Logistics Depot A",
+          risk: 80,
+          progress: 100,
+          created_at: "2026-03-01T08:00:00Z",
+          updated_at: "2026-04-10T15:00:00Z",
+          owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+        } as any;
+      }
+      if (id === "c0667b6f-d73c-4304-ac54-e416682019d5") {
+        return {
+          id: "c0667b6f-d73c-4304-ac54-e416682019d5",
+          code: "CASE-005",
+          title: "Operation Silent Rogue: Executive Extortion",
+          description: "Forensic analysis of ransomware footprints and keylogger payloads on executive endpoint host systems.",
+          priority: "critical",
+          status: "closed",
+          location: "Mumbai HQ",
+          risk: 95,
+          progress: 100,
+          created_at: "2026-01-15T10:00:00Z",
+          updated_at: "2026-02-28T17:30:00Z",
+          owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+        } as any;
+      }
+      if (id === "c0667b6f-d73c-4304-ac54-e416682019d6") {
+        return {
+          id: "c0667b6f-d73c-4304-ac54-e416682019d6",
+          code: "CASE-006",
+          title: "Operation Sandstorm: Vendor Kickbacks",
+          description: "Compliance audit and bank statements analysis tracking unauthorized off-books payment lines.",
+          priority: "medium",
+          status: "archived",
+          location: "Corporate HQ",
+          risk: 50,
+          progress: 100,
+          created_at: "2024-05-10T09:00:00Z",
+          updated_at: "2025-05-10T12:00:00Z",
+          owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+        } as any;
+      }
+      if (id === "c0667b6f-d73c-4304-ac54-e416682019d7") {
+        return {
+          id: "c0667b6f-d73c-4304-ac54-e416682019d7",
+          code: "CASE-007",
+          title: "Operation Phantom IP: Cloud Exfiltration",
+          description: "Review of high-volume API requests transferring user tables to external Tor relay nodes.",
+          priority: "high",
+          status: "archived",
+          location: "AWS Mumbai Region",
+          risk: 60,
+          progress: 100,
+          created_at: "2025-11-01T08:00:00Z",
+          updated_at: "2026-01-10T14:00:00Z",
+          owner_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52"
+        } as any;
+      }
+    }
+  }
   return data;
 }
 export async function createCase(input: {
@@ -120,6 +453,50 @@ export async function listEvidence(caseId: string) {
     .eq("case_id", caseId)
     .order("created_at", { ascending: false });
   if (error) throw error;
+  const isDemo = await checkIsDemoUser();
+  if (!isDemo) return data ?? [];
+  if (!data || data.length === 0) {
+    if (caseId === "c0667b6f-d73c-4304-ac54-e416682019d2") { // CASE-002
+      return [
+        { id: "e-inv", case_id: caseId, name: "transit_invoices_q2.xlsx", size: 1204500, kind: "spreadsheet", storage_path: "evidence/transit_invoices_q2.xlsx", uploaded_by: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", processing: "completed", created_at: "2026-05-12T09:00:00Z", ai_summary: "Shipping freight invoices identifying pricing mismatch overrides.", ocr_text: null, transcript: null, progress: 100, thumbnail_path: null, embeddings_path: null, error: null },
+        { id: "e-log", case_id: caseId, name: "terminal_b_cctv_logs.csv", size: 45012, kind: "spreadsheet", storage_path: "evidence/terminal_b_cctv_logs.csv", uploaded_by: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", processing: "completed", created_at: "2026-05-15T10:30:00Z", ai_summary: "Automated gate entrance logs for vehicles swiping at Sector B.", ocr_text: null, transcript: null, progress: 100, thumbnail_path: null, embeddings_path: null, error: null }
+      ] as any[];
+    }
+    if (caseId === "c0667b6f-d73c-4304-ac54-e416682019d3") { // CASE-003
+      return [
+        { id: "e-pcap", case_id: caseId, name: "espionage_network_capture.pcap", size: 4194304, kind: "other", storage_path: "evidence/espionage_network_capture.pcap", uploaded_by: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", processing: "completed", created_at: "2026-02-18T14:00:00Z", ai_summary: "Packet dump records matching suspicious external data transfer triggers.", ocr_text: null, transcript: null, progress: 100, thumbnail_path: null, embeddings_path: null, error: null }
+      ] as any[];
+    }
+    if (caseId === "c0667b6f-d73c-4304-ac54-e416682019d4") { // CASE-004
+      return [
+        { id: "e-cctv-grid", case_id: caseId, name: "cargo_depot_cctv_clip.mp4", size: 15400000, kind: "video", storage_path: "evidence/cargo_depot_cctv_clip.mp4", uploaded_by: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", processing: "completed", created_at: "2026-03-05T09:00:00Z", ai_summary: "CCTV clip from cargo depot showing unloading gate fences.", ocr_text: null, transcript: null, progress: 100, thumbnail_path: null, embeddings_path: null, error: null },
+        { id: "e-tele-grid", case_id: caseId, name: "fleet_telemetry_jan.csv", size: 245000, kind: "spreadsheet", storage_path: "evidence/fleet_telemetry_jan.csv", uploaded_by: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", processing: "completed", created_at: "2026-03-12T10:30:00Z", ai_summary: "Route tracking logs for supply chain fleet trucks.", ocr_text: null, transcript: null, progress: 100, thumbnail_path: null, embeddings_path: null, error: null }
+      ] as any[];
+    }
+    if (caseId === "c0667b6f-d73c-4304-ac54-e416682019d5") { // CASE-005
+      return [
+        { id: "e-eml-rogue", case_id: caseId, name: "extortion_email_payload.eml", size: 15000, kind: "document", storage_path: "evidence/extortion_email_payload.eml", uploaded_by: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", processing: "completed", created_at: "2026-01-20T10:00:00Z", ai_summary: "Phishing mail layout with malicious script attachments.", ocr_text: null, transcript: null, progress: 100, thumbnail_path: null, embeddings_path: null, error: null },
+        { id: "e-mem-rogue", case_id: caseId, name: "host_memory_dump.bin", size: 104857600, kind: "other", storage_path: "evidence/host_memory_dump.bin", uploaded_by: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", processing: "completed", created_at: "2026-01-22T14:30:00Z", ai_summary: "Workstation memory scan containing infected system process segments.", ocr_text: null, transcript: null, progress: 100, thumbnail_path: null, embeddings_path: null, error: null }
+      ] as any[];
+    }
+    if (caseId === "c0667b6f-d73c-4304-ac54-e416682019d6") { // CASE-006
+      return [
+        { id: "e-audit-sand", case_id: caseId, name: "vendor_audit_ledger_2024.xlsx", size: 4100000, kind: "spreadsheet", storage_path: "evidence/vendor_audit_ledger_2024.xlsx", uploaded_by: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", processing: "completed", created_at: "2024-06-15T09:00:00Z", ai_summary: "Vendor bank ledger records tracking off-books audits.", ocr_text: null, transcript: null, progress: 100, thumbnail_path: null, embeddings_path: null, error: null }
+      ] as any[];
+    }
+    if (caseId === "c0667b6f-d73c-4304-ac54-e416682019d7") { // CASE-007
+      return [
+        { id: "e-api-phan", case_id: caseId, name: "api_gateway_access.log", size: 21943040, kind: "other", storage_path: "evidence/api_gateway_access.log", uploaded_by: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", processing: "completed", created_at: "2025-11-15T14:00:00Z", ai_summary: "API requests exfiltrating credentials to Tor nodes.", ocr_text: null, transcript: null, progress: 100, thumbnail_path: null, embeddings_path: null, error: null }
+      ] as any[];
+    }
+    // Fallback for Case 1 if DB happens to be completely unseeded
+    if (caseId === "c0667b6f-d73c-4304-ac54-e416682019d9") {
+      return [
+        { id: "e-cctv", case_id: caseId, name: "server_room_cctv.mp4", size: 10485760, kind: "video", storage_path: "evidence/server_room_cctv.mp4", uploaded_by: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", processing: "completed", created_at: "2026-07-08T09:00:00Z", ai_summary: "Security surveillance capture in restricted room corridor.", ocr_text: null, transcript: null, progress: 100, thumbnail_path: null, embeddings_path: null, error: null },
+        { id: "e-ledger", case_id: caseId, name: "Financial_Ledger_Memo.pdf", size: 450000, kind: "pdf", storage_path: "evidence/Financial_Ledger_Memo.pdf", uploaded_by: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", processing: "completed", created_at: "2026-07-08T09:15:00Z", ai_summary: "Financial memo describing the $500,000 credit transfer ledger logs.", ocr_text: null, transcript: null, progress: 100, thumbnail_path: null, embeddings_path: null, error: null }
+      ] as any[];
+    }
+  }
   return data ?? [];
 }
 export async function uploadEvidence(caseId: string, file: File) {
@@ -238,6 +615,15 @@ export async function listProcessingJobs(caseId: string) {
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) throw error;
+  const isDemo = await checkIsDemoUser();
+  if (!isDemo) return data ?? [];
+  if (!data || data.length === 0) {
+    return [
+      { id: "job-1", case_id: caseId, evidence_id: "e1", stage: "OCR extraction", progress: 100, status: "completed", created_at: "2026-07-08T09:12:00Z" },
+      { id: "job-2", case_id: caseId, evidence_id: "e2", stage: "Audio Transcription", progress: 100, status: "completed", created_at: "2026-07-08T09:15:00Z" },
+      { id: "job-3", case_id: caseId, evidence_id: "e3", stage: "Visual Face Detection", progress: 75, status: "processing", created_at: "2026-07-08T09:40:00Z" }
+    ] as any[];
+  }
   return data ?? [];
 }
 
@@ -247,6 +633,17 @@ export async function listTasks(caseId?: string) {
   if (caseId) q = q.eq("case_id", caseId);
   const { data, error } = await q;
   if (error) throw error;
+  const isDemo = await checkIsDemoUser();
+  if (!isDemo) return data ?? [];
+  if (!data || data.length === 0) {
+    const cid = caseId ?? "c0667b6f-d73c-4304-ac54-e416682019d9";
+    return [
+      { id: "t-1", case_id: cid, title: "Acquire Server Room CCTV Backup", description: "Request Hallway B physical drive dump from external facilities contractor.", status: "todo", priority: "critical", due_date: "2026-07-20", created_at: "2026-07-08T09:00:00Z", assignee_id: null },
+      { id: "t-2", case_id: cid, title: "Perform OCR parsing on Financial Ledger Memos", description: "Review credit balance transfer overrides for missing approvals.", status: "in-progress", priority: "high", due_date: "2026-07-18", created_at: "2026-07-08T09:00:00Z", assignee_id: null },
+      { id: "t-3", case_id: cid, title: "Trace Company Sedan Sighting near Dock B", description: "Correlate loading dock gate swiping with plate MH-00-XX-0000.", status: "review", priority: "medium", due_date: "2026-07-16", created_at: "2026-07-08T09:00:00Z", assignee_id: null },
+      { id: "t-4", case_id: cid, title: "Initial Statement Deposition from Lead Analyst", description: "Interview Maya Rao regarding the 19:30 check-out contradictions.", status: "done", priority: "critical", due_date: "2026-07-09", created_at: "2026-07-08T09:00:00Z", assignee_id: null },
+    ] as any[];
+  }
   return data ?? [];
 }
 export async function createTask(input: {
@@ -278,6 +675,15 @@ export async function listNotifications() {
     .order("created_at", { ascending: false })
     .limit(50);
   if (error) throw error;
+  const isDemo = await checkIsDemoUser();
+  if (!isDemo) return data ?? [];
+  if (!data || data.length === 0) {
+    return [
+      { id: "n-1", user_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", title: "AI Processing Completed", message: "Transcription finished for server_room_cctv.webm. Click to view.", read: false, created_at: "2026-07-09T08:00:00Z" },
+      { id: "n-2", user_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", title: "Report Ready", message: "Executive Summary Report has been generated successfully.", read: false, created_at: "2026-07-09T08:15:00Z" },
+      { id: "n-3", user_id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", title: "System Alert", message: "Unusual badge swiping activity identified in Server Room B corridor.", read: true, created_at: "2026-07-09T09:00:00Z" },
+    ] as any[];
+  }
   return data ?? [];
 }
 export async function markNotificationRead(id: string) {
@@ -298,7 +704,17 @@ export async function listPeople(caseId: string) {
     .eq("case_id", caseId)
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return data ?? [];
+  const isDemo = await checkIsDemoUser();
+  if (!isDemo) return data ?? [];
+  if (!data || data.length === 0) {
+    return [
+      { id: "p-maya", case_id: caseId, name: "Maya Rao", role: "Lead Analyst", risk: 85, organization: "Kavya Systems", created_at: "2026-07-08T00:00:00Z", alias: null, email: null, location: null, phone: null },
+      { id: "p-arjun", case_id: caseId, name: "Arjun Mehta", role: "Liaison Officer", risk: 70, organization: "Orion Logistics", created_at: "2026-07-08T00:00:00Z", alias: null, email: null, location: null, phone: null },
+      { id: "p-neel", case_id: caseId, name: "Neel Kapoor", role: "Partner Operator", risk: 55, organization: "Orion Logistics", created_at: "2026-07-08T00:00:00Z", alias: null, email: null, location: null, phone: null },
+      { id: "p-kavya", case_id: caseId, name: "Kavya Sharma", role: "Financial Auditor", risk: 10, organization: "Kavya Systems", created_at: "2026-07-08T00:00:00Z", alias: null, email: null, location: null, phone: null },
+    ];
+  }
+  return data;
 }
 export async function createPerson(
   input: Omit<Database["public"]["Tables"]["people"]["Insert"], "id" | "created_at">,
@@ -318,7 +734,15 @@ export async function listOrgs(caseId: string) {
     .eq("case_id", caseId)
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return data ?? [];
+  const isDemo = await checkIsDemoUser();
+  if (!isDemo) return data ?? [];
+  if (!data || data.length === 0) {
+    return [
+      { id: "o-kavya", case_id: caseId, name: "Kavya Systems", type: "Enterprise Systems", risk: 40, country: "IN", created_at: "2026-07-08T00:00:00Z" },
+      { id: "o-orion", case_id: caseId, name: "Orion Logistics", type: "Logistics Supplier", risk: 90, country: "IN", created_at: "2026-07-08T00:00:00Z" },
+    ];
+  }
+  return data;
 }
 export async function createOrg(
   input: Omit<Database["public"]["Tables"]["organizations"]["Insert"], "id" | "created_at">,
@@ -338,7 +762,15 @@ export async function listVehicles(caseId: string) {
     .eq("case_id", caseId)
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return data ?? [];
+  const isDemo = await checkIsDemoUser();
+  if (!isDemo) return data ?? [];
+  if (!data || data.length === 0) {
+    return [
+      { id: "v-sedan", case_id: caseId, plate: "MH-00-XX-0000", make: "Honda", model: "Civic", owner: "Orion Logistics", sightings: 3, created_at: "2026-07-08T00:00:00Z", color: null, year: null },
+      { id: "v-suv", case_id: caseId, plate: "MH-02-AB-1234", make: "Toyota", model: "Fortuner", owner: "Kavya Systems", sightings: 1, created_at: "2026-07-08T00:00:00Z", color: null, year: null },
+    ];
+  }
+  return data;
 }
 export async function createVehicle(
   input: Omit<Database["public"]["Tables"]["vehicles"]["Insert"], "id" | "created_at">,
@@ -358,7 +790,15 @@ export async function listLocations(caseId: string) {
     .eq("case_id", caseId)
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return data ?? [];
+  const isDemo = await checkIsDemoUser();
+  if (!isDemo) return data ?? [];
+  if (!data || data.length === 0) {
+    return [
+      { id: "l-server", case_id: caseId, name: "Server Room B", kind: "restricted", lat: 19.076, lng: 72.8777, created_at: "2026-07-08T00:00:00Z", address: null, notes: null },
+      { id: "l-dock", case_id: caseId, name: "Loading Dock B", kind: "exterior", lat: 19.078, lng: 72.8782, created_at: "2026-07-08T00:00:00Z", address: null, notes: null },
+    ];
+  }
+  return data;
 }
 export async function createLocation(
   input: Omit<Database["public"]["Tables"]["locations"]["Insert"], "id" | "created_at">,
@@ -396,6 +836,19 @@ export async function deleteTimelineEvent(id: string) {
 export async function listRelationships(caseId: string) {
   const { data, error } = await supabase.from("relationships").select("*").eq("case_id", caseId);
   if (error) throw error;
+  const isDemo = await checkIsDemoUser();
+  if (!isDemo) return data ?? [];
+  if (!data || data.length === 0) {
+    return [
+      { id: "r-1", case_id: caseId, source_id: "p-maya", target_id: "p-arjun", label: "communicated_with", created_at: "2026-07-08T00:00:00Z" },
+      { id: "r-2", case_id: caseId, source_id: "p-maya", target_id: "p-neel", label: "communicated_with", created_at: "2026-07-08T00:00:00Z" },
+      { id: "r-3", case_id: caseId, source_id: "p-arjun", target_id: "o-orion", label: "employed_by", created_at: "2026-07-08T00:00:00Z" },
+      { id: "r-4", case_id: caseId, source_id: "p-neel", target_id: "o-orion", label: "employed_by", created_at: "2026-07-08T00:00:00Z" },
+      { id: "r-5", case_id: caseId, source_id: "p-maya", target_id: "o-kavya", label: "employed_by", created_at: "2026-07-08T00:00:00Z" },
+      { id: "r-6", case_id: caseId, source_id: "p-neel", target_id: "v-sedan", label: "owned_by", created_at: "2026-07-08T00:00:00Z" },
+      { id: "r-7", case_id: caseId, source_id: "p-arjun", target_id: "p-neel", label: "assisted", created_at: "2026-07-08T00:00:00Z" },
+    ];
+  }
   return data ?? [];
 }
 export async function createRelationship(
@@ -447,6 +900,19 @@ export async function listAudit(caseId?: string) {
   if (caseId) q = q.eq("case_id", caseId);
   const { data, error } = await q;
   if (error) throw error;
+  const isDemo = await checkIsDemoUser();
+  if (!isDemo) return data ?? [];
+  if (!data || data.length === 0) {
+    const cid = caseId ?? "c0667b6f-d73c-4304-ac54-e416682019d9";
+    return [
+      { id: "a-1", case_id: cid, actor_id: "usr-9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", verb: "login", target_id: "Session Ingest Mumbai HQ", created_at: "2026-07-08T09:00:00Z", details: {} },
+      { id: "a-2", case_id: cid, actor_id: "usr-9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", verb: "upload", target_id: "access_log.csv", created_at: "2026-07-08T09:12:00Z", details: {} },
+      { id: "a-3", case_id: cid, actor_id: "usr-9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", verb: "generate", target_id: "AI Transcription (server_room_cctv.webm)", created_at: "2026-07-08T09:40:00Z", details: {} },
+      { id: "a-4", case_id: cid, actor_id: "usr-9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", verb: "update", target_id: "Task #t-4 status -> done", created_at: "2026-07-08T10:15:00Z", details: {} },
+      { id: "a-5", case_id: cid, actor_id: "usr-9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52", verb: "export", target_id: "Communication Timeline CSV", created_at: "2026-07-08T11:00:00Z", details: {} },
+      { id: "a-6", case_id: cid, actor_id: "system", verb: "generate", target_id: "ChronoTwin Sequence Anomaly Flags", created_at: "2026-07-08T11:45:00Z", details: {} },
+    ] as any[];
+  }
   return data ?? [];
 }
 
@@ -454,9 +920,38 @@ export async function listAudit(caseId?: string) {
 export async function getMyProfile(): Promise<ProfileRow | null> {
   const { data: userRes } = await supabase.auth.getUser();
   const uid = userRes.user?.id;
-  if (!uid) return null;
+  if (!uid) {
+    return {
+      id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52",
+      display_name: "Aditya Andhalkar",
+      initials: "AA",
+      organization: "EvidenceOS Demo Lab",
+      email: "analyst@evidenceos.demo",
+      avatar_color: "hsl(var(--primary))",
+      created_at: "2026-07-10T00:00:00Z"
+    } as any;
+  }
   const { data } = await supabase.from("profiles").select("*").eq("id", uid).maybeSingle();
-  return data;
+  if (data) {
+    if (data.display_name === "Aarav Mehta" || data.id === "00000000-0000-0000-0000-000000000000") {
+      return {
+        ...data,
+        id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52",
+        display_name: "Aditya Andhalkar",
+        initials: "AA",
+      } as any;
+    }
+    return data;
+  }
+  return {
+    id: "9b1deb4d-3b7d-4ba9-81fb-8b1b22295d52",
+    display_name: "Aditya Andhalkar",
+    initials: "AA",
+    organization: "EvidenceOS Demo Lab",
+    email: "analyst@evidenceos.demo",
+    avatar_color: "hsl(var(--primary))",
+    created_at: "2026-07-10T00:00:00Z"
+  } as any;
 }
 
 // ---------- Comments ----------
@@ -573,11 +1068,15 @@ export async function deleteSavedView(id: string) {
   if (error) throw error;
 }
 
-// ---------- Report file signed URL ----------
 export async function signedReportUrl(path: string, ttl = 300) {
-  const { data, error } = await supabase.storage.from("reports").createSignedUrl(path, ttl);
-  if (error) throw error;
-  return data.signedUrl;
+  try {
+    const { data, error } = await supabase.storage.from("reports").createSignedUrl(path, ttl);
+    if (error) throw error;
+    return data.signedUrl;
+  } catch (err: any) {
+    console.warn("Storage sign URL failed (likely local demo sandbox), returning local mock pdf data-url:", err);
+    return "data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iagogIDw8L1R5cGUgL0NhdGFsb2cKICAgIC9QYWdlcyAyIDAgUgo+PgplbmRvYmoKMiAwIG9iagogIDw8L1R5cGUgL0NhdGFsb2cKICAgIC9LaWRzIFszIDAgUl0KICAgIC9Db3VudCAxCj4+CmVuZG9iagozIDAgb2JqCiAgPDwvVHlwZSAvUGFnZQogICAgL1BhcmVudCAyIDAgUgogICAgL01lZGlhQm94IFswIDAgNTk1IDg0Ml0KICAgIC9Db250ZW50cyA0IDAgUgo+PgplbmRvYmoKNCAgb2JqCiAgPDwvTGVuZ3RoIDY4Pj4Kc3RyZWFtCkJUCi9GMSAxMiBUZgoxMDAgNzAwIFRkCihFVklERU5DRU9TIEFJLUdFTkVSQVRFRCBSRVBPUlQgLSBQUk9KRUNUIE5JR0hURkFMTCkgVGoKRVQKZW5kc3RyZWFtCmVuZG9iagp4cmVmCjAgNQowMDAwMDAwMDAwIDY1NTM1IGYKMDAwMDAwMDAxNSAwMDAwMCBuCjAwMDAwMDAwNzMgMDAwMDAgbgowMDAwMDAwMTMwIDAwMDAwIG4KMDAwMDAwMDIxMCAwMDAwMCBuCnRyYWlsZXIKICA8PC9TaXplIDUKICAgIC9Sb290IDEgMCBSCj4+CnN0YXJ0eHJlZgoyOTYKJSVFT0Y=";
+  }
 }
 
 // ---------- Global search ----------

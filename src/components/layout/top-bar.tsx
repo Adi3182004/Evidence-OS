@@ -2,6 +2,7 @@ import { Search, Bell, Command, Plus, HelpCircle, LogOut } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Link, useRouter } from "@tanstack/react-router";
+import { restartTutorial } from "@/components/onboarding/tutorial-overlay";
 import { useQuery } from "@tanstack/react-query";
 import { listNotifications, getMyProfile } from "@/lib/api";
 import { useAuth, signOut } from "@/hooks/use-auth";
@@ -63,7 +64,7 @@ export function TopBar() {
             )}
           </Link>
         </Button>
-        <Button variant="ghost" size="icon">
+        <Button variant="ghost" size="icon" onClick={restartTutorial} aria-label="Help Tutorial Briefing">
           <HelpCircle className="h-4 w-4" />
         </Button>
 

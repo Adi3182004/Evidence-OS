@@ -9,7 +9,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const { isAuthenticated, initialized } = useAuth();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
-  const isPublic = PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
+  const isPublic = pathname === "/" || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
 
   useEffect(() => {
     if (!initialized) return;

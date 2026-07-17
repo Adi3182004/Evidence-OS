@@ -67,7 +67,7 @@
   --radius: 0.5rem;
   color-scheme: dark;
 
-  /* Base surfaces — deep navy with slight cyan bias */
+  /* Base surfaces — restored solid dark room style to guarantee high contrast across settings/dashboard tabs */
   --background: oklch(0.16 0.02 260);
   --foreground: oklch(0.96 0.005 250);
   --surface-1: oklch(0.19 0.022 260);
@@ -80,13 +80,13 @@
   --popover: oklch(0.22 0.028 260);
   --popover-foreground: oklch(0.96 0.005 250);
 
-  /* Cyan primary */
-  --primary: oklch(0.78 0.14 210);
-  --primary-foreground: oklch(0.16 0.03 260);
+  /* Cyan primary matching 1BFFFF */
+  --primary: #1BFFFF;
+  --primary-foreground: #090d16;
   /* Violet accent */
   --secondary: oklch(0.28 0.05 280);
   --secondary-foreground: oklch(0.95 0.01 260);
-  --accent: oklch(0.62 0.18 295);
+  --accent: #2E3192;
   --accent-foreground: oklch(0.98 0.005 260);
 
   --muted: oklch(0.26 0.025 260);
@@ -108,25 +108,25 @@
   --input: oklch(1 0 0 / 0.1);
   --ring: oklch(0.78 0.14 210 / 0.6);
 
-  --chart-1: oklch(0.78 0.14 210);
-  --chart-2: oklch(0.72 0.18 295);
+  --chart-1: #1BFFFF;
+  --chart-2: #2E3192;
   --chart-3: oklch(0.75 0.17 155);
   --chart-4: oklch(0.78 0.16 75);
   --chart-5: oklch(0.65 0.22 15);
 
   --sidebar: oklch(0.14 0.02 260);
   --sidebar-foreground: oklch(0.88 0.01 260);
-  --sidebar-primary: oklch(0.78 0.14 210);
-  --sidebar-primary-foreground: oklch(0.16 0.03 260);
+  --sidebar-primary: #1BFFFF;
+  --sidebar-primary-foreground: #090d16;
   --sidebar-accent: oklch(0.22 0.03 260);
-  --sidebar-accent-foreground: oklch(0.96 0.005 250);
+  --sidebar-accent-foreground: #FFFFFF;
   --sidebar-border: oklch(1 0 0 / 0.06);
   --sidebar-ring: oklch(0.78 0.14 210 / 0.5);
 
-  --gradient-primary: linear-gradient(135deg, oklch(0.72 0.16 210), oklch(0.65 0.2 285));
+  --gradient-primary: linear-gradient(135deg, #2E3192 0%, #1BFFFF 100%);
   --gradient-surface: linear-gradient(180deg, oklch(0.22 0.028 260), oklch(0.17 0.02 260));
-  --glow-primary: 0 0 32px oklch(0.78 0.14 210 / 0.35);
-  --shadow-elev: 0 8px 32px oklch(0 0 0 / 0.4), 0 1px 0 oklch(1 0 0 / 0.05) inset;
+  --glow-primary: 0 0 32px rgba(27, 255, 255, 0.35);
+  --shadow-elev: 0 8px 32px rgba(0, 0, 0, 0.4), 0 1px 0 rgba(27, 255, 255, 0.05) inset;
 }
 
 .dark {
@@ -145,25 +145,26 @@
     -webkit-font-smoothing: antialiased;
   }
   ::selection {
-    background: oklch(0.78 0.14 210 / 0.35);
+    background: rgba(27, 255, 255, 0.35);
+    color: #000000;
   }
 }
 
 @utility glass-panel {
-  background: color-mix(in oklab, var(--surface-2) 65%, transparent);
+  background: rgba(13, 18, 30, 0.82);
   backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-elev);
+  border: 1px solid rgba(27, 255, 255, 0.15);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
 }
 
 @utility glass-subtle {
-  background: color-mix(in oklab, var(--surface-1) 70%, transparent);
+  background: rgba(13, 18, 30, 0.65);
   backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
+  border: 1px solid rgba(27, 255, 255, 0.08);
 }
 
 @utility gradient-text {
-  background: var(--gradient-primary);
+  background: linear-gradient(135deg, #2E3192 0%, #1BFFFF 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

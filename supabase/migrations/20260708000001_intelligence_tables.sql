@@ -18,6 +18,8 @@ create table if not exists public.communication_events (
   subject       text,
   thread_id     text,
   attachment_count int not null default 0,
+  duration      text,
+  audio_url     text,
   meta          jsonb not null default '{}',
   created_at    timestamptz not null default now()
 );
